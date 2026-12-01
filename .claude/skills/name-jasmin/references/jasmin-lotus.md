@@ -61,3 +61,9 @@ met files (14 parts × 3-hourly × 31 days, plus one step each end); a month sha
 
 ## Access
 Unix groups `gws_name` (NAME workspace, met, patched build) and `gws_acrg`; check with `groups`.
+
+## NetCDF executable libraries
+`nameiii_eccodes_NetCDF_64bit_par.exe` (8.7.1) also needs eccodes on `LD_LIBRARY_PATH`, or it fails at
+once with "libeccodes_f90.so: cannot open shared object file":
+`/gws/ssde/j25a/name/lib/eccodes/2.23.0/mpif90-2024.2.0-gcc-11.5.0-openmp/lib64` (as well as shumlib
+and the netcdf modules). Found 30 Nov 2026.

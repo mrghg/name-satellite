@@ -20,6 +20,11 @@ Observed in our runs (Nov 2026). Working generator: `src/name_satellite/name_inp
   - `Max # Field Reqs` (default 650) must be well above the number of requests: in our runs
     mixing-ratio output needed extra internal fields (not documented). 20,000 works for ~3,000.
   - `Max # Field Output Groups` defaults to 100; raise it if you have many output groups.
+  - `Max # Species` defaults to 64 (B01); more species stop the run with "there are too many species".
+    Values above 235 abort while reading the input with "UNEXPECTED FATAL ERROR in
+    InitAndAddHFBlockForm" (300 aborts; 235 gets past reading the input; enw test 30 Nov 2026,
+    job 9134132). Use one species for many sources (each field request selects its `Source`)
+    rather than one per release.
   - `Same Results With/Without Update on Demand?` forces consistent sync steps (A01 §1.2.7.2).
 - Times: `DD/MM/YYYY HH:MM:SS` (absolute); intervals `HHH:MM` (e.g. `720:00`). In a backwards
   run a source "starts" at the later time and "stops" at the earlier one, and likewise domain
@@ -59,8 +64,12 @@ Dispersion Domain, No, Lat-Long, -96.329, -19.449, -64.981, 27.557, No, m agl, 2
 - `Mesoscale Motions? = Yes` with no overrides is NAME's standard setup: since NAME 8 the velocity
   variances and timescales come with each met series' definition (A01 §1.1; user values are
   possible, A01 §1.7.5.3).
-- `Max # Particles` (same block) caps active particles: when reached, releases stop with
-  warnings and the run carries on — leave ~20% headroom (A01 §1.5.6, §1.7.2).
+- `Max # Particles` (same block) caps active particles — leave ~20% headroom (A01 §1.5.6,
+  §1.7.2). When it is reached the run stops: "Fatal Error: Particle creation stopped because array
+  is full", unless `Allow Particle Creation Error?` = `Yes` in the same block (default `No`, B01),
+  which lets the run carry on without the extra particles. In a back-run most particles live to
+  the maximum travel time, so size the cap for nearly every particle the run releases (enw GEMMA
+  runs, 30 Nov 2026: 20,000 per source against a cap of 700,000 allows only 35 sources).
 
 ## Sources
 - Cuboid sources in Lat-Long × Pa: `Shape Cuboid, H-Coord Lat-Long, Z-Coord Pa`, `dX/dY` full
@@ -121,7 +130,7 @@ reference runs (spec §7).
   hour (84% of its total). A single nT = 1 output after the releases (15:00) was also empty.
   So use one nT = 1 output time at the earliest end of the window.
 - A blank H-Grid integrates over the whole computational domain; a blank Z-Grid integrates
-  vertically (or averages over the boundary layer with `BL Average? = Yes`) (A01 §1.4.1.1).
+  vertically (or averages over the boundary layer with `BL Average` = Yes) (A01 §1.4.1.1).
 - **A `T-Array` time grid cannot be used for field output**: the run aborts with "UNEXPECTED
   FATAL ERROR in MultiplyShortTime" (the docs say irregular time grids are not fully supported,
   A01 §1.2.6.4). Use one regular time grid (nT = 1) per time.
@@ -179,4 +188,17 @@ pressure equals the surface pressure exactly).
 
 ## Executables
 `nameiii_64bit_par.exe` (text output); NetCDF field output needs
-`nameiii_eccodes_NetCDF_64bit_par.exe`. Mk12 met definitions exist only in 8.7.1.
+`nameiii_eccodes_NetCDF_64bit_par.exe` (libraries: jasmin-lotus.md). Mk12 met definitions exist
+only in 8.7.1.
+
+## NetCDF field output (enw GEMMA tests, 30 Nov and 1 Dec 2026, stock 8.7.1 NetCDF executable)
+- A field request on `Output Route` N also needs `Separate File` = T, or the run stops at the
+  start of the case with a fatal error asking for that column (the message spells it "Seperate";
+  the input column is `Separate File`).
+- Field requests on route N that share an `Output Group` must give different variable names. The
+  name is built from species and quantity, not from the request name or `Source`: 20 Mixing Ratio
+  requests on one species (one per source) stopped at "Case 1 started" with "FATAL ERROR: The
+  Output Group: cardiff has two nonunique variable names, name: INERT_CH4_00_MIXING_RATIO". The
+  same input on route D read and checked fine.
+- The field-request column is `BL Average`; `BL Average?` gives a "has not been recognised"
+  warning and is ignored.
