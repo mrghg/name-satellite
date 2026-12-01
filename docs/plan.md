@@ -185,3 +185,12 @@ import `future`, and the legacy validation tests keep passing.
 - ☐ A planner that groups releases into jobs for the fewest core-hours.
 - ☐ Output options to scope: footprints for upper layers (mass conservation), time-resolved
   footprints.
+
+## Run catalogue (D30)
+- ☑ `campaign.yaml` per campaign folder, generated index (`docs/run-catalogue.yaml`, `docs/runs.md`),
+  GLIDE and future-method campaigns back-filled (code versions before 1 Dec 2026 approximate).
+- ☑ Code version recorded in each run: GLIDE `run.json`; future method `day.json`
+  (`prepared_with`) and `code_version.json` (when the job writes its NAME input).
+- ☐ Legacy-reproduction runs (validation months on scratch) not catalogued: add them if their
+  results are kept or cited.
+- ☐ Processing that writes straight into a campaign folder (outputs are copied there by hand).

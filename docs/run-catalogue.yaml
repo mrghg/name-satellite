@@ -1,0 +1,225 @@
+# Catalogue of NAME run campaigns. GENERATED from each campaign's campaign.yaml by
+# `uv run python -m name_satellite.run_catalogue update`: do not edit by hand.
+root: /gws/ssde/j25b/acrg/mattrigby
+projects:
+  glide-reference-runs: NAME reference runs for the GLIDE model comparison (docs/glide-reference-runs.md)
+  name-satellite-future: Satellite footprints with the experimental future method (docs/future/)
+campaigns:
+- id: check10-2026-11-16
+  project: glide-reference-runs
+  title: '§10 one-day check at Mace Head: Fixed, Fixed repeat, Random, stock build (4 runs)'
+  purpose: Check the GLIDE set-up on one day before the main runs (spec §10).
+  status: delivered
+  prepared: '2026-11-16'
+  code:
+    commit: c3637c3
+    note: 'Approximate: prepared 17:44 before c3637c3 was committed (19:26). Commit from the first line
+      of jobs.txt, written when the runs were submitted; runs prepared before 1 Dec 2026 did not record
+      the code version, so uncommitted changes cannot be ruled out.'
+  config:
+    method: GLIDE reference-run spec (glide_runs)
+    spec: glide 19a7b8f
+    met: UMG_Mk10PT
+    name_build: NAME 8.7.1 patched (A-C), stock (D)
+  outputs:
+  - delivered
+  - run_record_NAME_check10.yaml
+  - check10_results.txt
+  raw: in the campaign folder (one subfolder per run)
+  raw_status: in-campaign-folder
+  records:
+  - run_record_NAME_check10.yaml
+  cited_in:
+  - docs/glide-reference-runs.md
+  notes: Its footprint file shares its name with the full January block, so it is not copied to GLIDE's
+    deliverables.
+- id: main-2026-11-16
+  project: glide-reference-runs
+  title: 'main: 7 receptors × 2 blocks (Jan, Jul 2019); Lamont as two week-long runs per block'
+  purpose: The GLIDE reference footprints (spec main runs), 16 NAME runs plus Lamont surface pressures.
+  status: delivered
+  prepared: '2026-11-16'
+  code:
+    commit: c3637c3
+    note: Commit from the first line of jobs.txt, written when the runs were submitted; runs prepared
+      before 1 Dec 2026 did not record the code version, so uncommitted changes cannot be ruled out.
+  config:
+    method: GLIDE reference-run spec (glide_runs)
+    spec: glide e934448
+    met: UMG_Mk10PT
+    name_build: NAME 8.7.1, patched (fate records)
+  outputs:
+  - delivered
+  - run_record_NAME_main.yaml
+  - lamont_surface_pressure.csv
+  raw: in the campaign folder (one subfolder per run)
+  raw_status: in-campaign-folder
+  records:
+  - run_record_NAME_main.yaml (also covers sensitivity-2026-11-17 and single-2026-11-17)
+  cited_in:
+  - docs/glide-reference-runs.md
+- id: sensitivity-2026-11-17
+  project: glide-reference-runs
+  title: seed1-5 (MHD, JFJ, CBW-20, January), group (MHD January), nomeso (7 single cases)
+  purpose: 'GLIDE sensitivity runs: random seed spread, release grouping, no mesoscale motions.'
+  status: delivered
+  prepared: '2026-11-17'
+  code:
+    commit: c3637c3
+    note: Commit from the first line of jobs.txt, written when the runs were submitted; runs prepared
+      before 1 Dec 2026 did not record the code version, so uncommitted changes cannot be ruled out.
+  config:
+    method: GLIDE reference-run spec (glide_runs)
+    spec: glide e934448
+    met: UMG_Mk10PT
+    name_build: NAME 8.7.1, patched (fate records)
+  outputs:
+  - delivered
+  raw: in the campaign folder (one subfolder per run)
+  raw_status: in-campaign-folder
+  records:
+  - ../main-2026-11-16/run_record_NAME_main.yaml
+  cited_in:
+  - docs/glide-reference-runs.md
+  notes: MHD seed runs with _try2 were rerun after a bad node; the _try2 runs are the ones delivered.
+- id: single-2026-11-17
+  project: glide-reference-runs
+  title: The 7 single-release cases (times from GLIDE PR 22), with hourly particle positions
+  purpose: GLIDE single-release comparison cases.
+  status: delivered
+  prepared: '2026-11-17'
+  code:
+    commit: 989c805
+    note: Run code as c3637c3. Commit from the first line of jobs.txt, written when the runs were submitted;
+      runs prepared before 1 Dec 2026 did not record the code version, so uncommitted changes cannot be
+      ruled out.
+  config:
+    method: GLIDE reference-run spec (glide_runs)
+    spec: glide e934448 + PR 22 case times
+    met: UMG_Mk10PT
+    name_build: NAME 8.7.1, patched (fate records)
+  outputs:
+  - delivered
+  raw: in the campaign folder (one subfolder per run)
+  raw_status: in-campaign-folder
+  records:
+  - ../main-2026-11-16/run_record_NAME_main.yaml
+  cited_in:
+  - docs/glide-reference-runs.md
+- id: GOSAT-BRAZIL_GOSAT-1_v10.0_201301_10day-2026-11-26
+  project: name-satellite-future
+  title: 'GOSAT-BRAZIL, GOSAT-1 v10.0, January 2013: first month with the future method'
+  purpose: First full month of 10-day unbounded back-runs with nested footprints; profiling of run cost
+    (one run per day, plus single-option variants).
+  status: complete
+  prepared: '2026-11-24'
+  finished: '2026-11-26'
+  code:
+    commit: f9b0595
+    note: Approximate. Prepared with 7acf03c (24 Nov); fixes during the reruns committed in 746007f; processed
+      with f9b0595 (branch future-method). Sources layout (one species, three field requests per release).
+  config:
+    method: future method, sources layout (before D28)
+    met: UMG_Mk6PT
+    name_build: NAME 8.7.1, patched (fate records, 1,000 grids)
+    options:
+      threads: 4
+      max_age_hours: 240
+      deep_convection: New
+      near_source_hours: 1.0
+      output_grids: nested
+  outputs:
+  - footprints/GOSAT-BRAZIL_GOSAT-1_v10.0_201301_future.nc
+  - profiling
+  - README.md
+  raw: /work/scratch-pw5/mattrigby/name-satellite/future_month_20261124/GOSAT-BRAZIL_GOSAT-1_v10.0_201301_future/
+    (one folder per day; profile_* folders other than those of profiling-2026-11-26 and the species dry
+    run)
+  raw_status: on-scratch
+  records:
+  - README.md
+  cited_in:
+  - docs/future/scoping.md
+  - docs/future/file-format.md
+  - docs/future/run-sizing.md
+- id: profiling-2026-11-26
+  project: name-satellite-future
+  title: 'Run-cost profiling on January 2013: split runs, threads, contention, multi-day, global grid
+    only'
+  purpose: Measure how run cost depends on run size, threads and concurrent met reading, to size future-method
+    runs (D29).
+  status: complete
+  prepared: '2026-11-26'
+  finished: '2026-11-27'
+  code:
+    commit: 77fb651
+    note: 'Approximate: prepared from d6a67ab with uncommitted changes (split runs) that were committed
+      in 77fb651. Layout pinned to sources.'
+  config:
+    method: future method, sources layout
+    met: UMG_Mk6PT
+    name_build: NAME 8.7.1, patched (fate records, 1,000 grids)
+    variants:
+    - split4_20130107 parts 1-4
+    - repeat_0107_part1
+    - threads2/threads1_0107_part1
+    - coarseonly_0107_part1
+    - split2_20130103-20130105 parts 1-2
+    - concurrent a-d_0107_part1
+  outputs: []
+  raw: /work/scratch-pw5/mattrigby/name-satellite/future_month_20261124/GOSAT-BRAZIL_GOSAT-1_v10.0_201301_future/profile_<variant>/
+    (variants listed in config)
+  raw_status: on-scratch
+  cited_in:
+  - docs/future/run-sizing.md
+  - docs/decisions.md (D29)
+  notes: Results are tabulated in docs/future/run-sizing.md; nothing was processed into footprints.
+- id: GOSAT-BRAZIL_GOSAT-1_v10.0_201308_test-2026-11-27
+  project: name-satellite-future
+  title: 'GOSAT-BRAZIL, 14 and 15 Aug 2013: first part of each day on Mk7 met'
+  purpose: Check run cost on Mk7 met (two files per time) against January (Mk6).
+  status: complete
+  prepared: '2026-11-27'
+  finished: '2026-11-27'
+  code:
+    commit: 77fb651
+    note: 'Approximate: prepared from d6a67ab with uncommitted changes committed in 77fb651. Sources layout.'
+  config:
+    method: future method, sources layout
+    met: UMG_Mk7PT
+    name_build: NAME 8.7.1, patched (fate records, 1,000 grids)
+    options:
+      threads: 4
+  outputs: []
+  raw: /work/scratch-pw5/mattrigby/name-satellite/future_season_20261127/GOSAT-BRAZIL_GOSAT-1_v10.0_201308_future/profile_split4_2013081{4,5}_part1/
+  raw_status: on-scratch
+  cited_in:
+  - docs/future/run-sizing.md
+  notes: Only part 1 of 4 of each day was run; the whole-day runs (20130814/, 20130815/) were prepared
+    but never submitted.
+- id: species-layout-test-2026-11-27
+  project: name-satellite-future
+  title: 'One species per sounding vs one species per release: 7 Jan 2013 part 4 (1 h and 10 days)'
+  purpose: Test whether one species per sounding gives the same column footprints with far fewer field
+    requests (D28).
+  status: complete
+  prepared: '2026-11-27'
+  finished: '2026-11-27'
+  code:
+    commit: 77fb651
+    note: 'Approximate: written by dev/scripts/name_tests/species_per_sounding.py before it was committed
+      in 77fb651.'
+  config:
+    method: future method, sources and species layouts
+    met: UMG_Mk6PT
+    name_build: NAME 8.7.1, patched (fate records, 1,000 grids)
+    options:
+      threads: 4
+  outputs: []
+  raw: /work/scratch-pw5/mattrigby/name-satellite/species_test_20261127/ (1 h) and /work/scratch-pw5/mattrigby/name-satellite/species_full_20261127/
+    (10 days); each with sources/ and species/
+  raw_status: on-scratch
+  cited_in:
+  - docs/decisions.md (D28)
+  - docs/future/run-sizing.md
+  - dev/notes/name-behaviour.md
