@@ -115,6 +115,7 @@ from name_satellite.releases import (
     check_modelled_levels,
     scale_to_model_surface,
 )
+from name_satellite.run_catalogue import code_version
 from name_satellite.surface_pressure import (
     implausible_surface_pressure,
     read_surface_pressure,
@@ -580,9 +581,13 @@ def write_main_input(run_folder):
     """Write a run's release plan, grids and NAME input (what each main job runs first).
 
     A day folder plans its own day; a profiling variant combines the plans of the day folders its
-    ``day.json`` names (``batching.combine_release_plans``).
+    ``day.json`` names (``batching.combine_release_plans``). The version of this code that wrote
+    the input (it runs on LOTUS2 when the job starts, not when the run was prepared) goes in
+    ``code_version.json`` (``run_catalogue.code_version``).
     """
     run_folder = Path(run_folder)
+    version = json.dumps(code_version(), indent=2) + "\n"
+    (run_folder / "code_version.json").write_text(version)
     info = json.loads((run_folder / "day.json").read_text())
     site = SITES[info["site"]]
     options = Options(**info["options"])
@@ -660,7 +665,8 @@ def prepare_day(product, site, day, month_folder, options):
     (run_folder / "output").mkdir(parents=True)
     write_obs_file(table, run_folder / f"obs_{site.name}_{day:%Y%m%d}.nc")
     info = {"product": product, "site": site.name, "day": f"{day:%Y-%m-%d}",
-            "options": dataclasses.asdict(options), "day_folders": [str(run_folder)]}  # fmt: skip
+            "options": dataclasses.asdict(options), "day_folders": [str(run_folder)],
+            "prepared_with": code_version()}  # fmt: skip
     (run_folder / "day.json").write_text(json.dumps(info, indent=2) + "\n")
 
     obs = to_obs(table)
@@ -701,7 +707,7 @@ def prepare_variant(name, days, changes, month_folder, product, site, base_optio
     day_folders = [month_folder / f"{pd.Timestamp(d):%Y%m%d}" for d in days]
     info = {"product": product, "site": site.name, "day": days[0],
             "options": dataclasses.asdict(options), "day_folders": [str(f) for f in day_folders],
-            "variant": name, "changes": changes}  # fmt: skip
+            "variant": name, "changes": changes, "prepared_with": code_version()}  # fmt: skip
     (folder / "day.json").write_text(json.dumps(info, indent=2) + "\n")
     dates = pd.to_datetime(days)
     settings = run_settings(site, folder, dates.min(), dates.max(), options)
@@ -763,7 +769,8 @@ def prepare_split(month_folder, days, n_parts, parts=None, changes=None, label=N
         (folder / "output").mkdir(parents=True)
         info = {**day_info, "options": dataclasses.asdict(options),
                 "day_folders": [str(f) for f in day_folders], "variant": f"{label}_part{part}",
-                "changes": changes, "part": [part, n_parts]}  # fmt: skip
+                "changes": changes, "part": [part, n_parts],
+                "prepared_with": code_version()}  # fmt: skip
         (folder / "day.json").write_text(json.dumps(info, indent=2) + "\n")
         write_main_job(folder, f"fut_{label}_p{part}", options, settings.met_version)
         folders.append(folder)

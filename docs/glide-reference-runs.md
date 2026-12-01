@@ -83,22 +83,10 @@ into a git repository). Tests go to `/work/scratch-pw5/$USER/name-satellite/glid
 
 ## Campaigns
 
-Every GLIDE run made so far, under `/gws/ssde/j25b/acrg/mattrigby/glide-reference-runs/` on the
-ACRG GWS. Each folder holds one subfolder per run (with its `run.json`, `input.txt` and NAME
-output), `jobs.txt` (Slurm job of each run) and `delivered/` (the §8 files sent to GLIDE).
-Runs prepared before 1 Dec 2026 did not record the code version in `run.json`. The commits below
-are from the first line of each folder's `jobs.txt`, written when the runs were submitted
-(check10's from the dates); uncommitted changes at the time cannot be ruled out.
-
-| Folder | What | Spec | Code | Run record |
-|---|---|---|---|---|
-| `check10-2026-11-16` | §10 one-day check at Mace Head: Fixed, Fixed repeat, Random, stock build (4 runs) | glide `19a7b8f` | before `c3637c3` (prepared 17:44, committed 19:26) | `run_record_NAME_check10.yaml` |
-| `main-2026-11-16` | `main`: 7 receptors × 2 blocks; Lamont split into two week-long runs per block (16 runs); Lamont surface pressures | glide `e934448` | `c3637c3` | `run_record_NAME_main.yaml` (also covers the two folders below) |
-| `sensitivity-2026-11-17` | `seed1`-`seed5` (MHD, JFJ, CBW-20, January; `_try2` reruns after a bad node), `group` (MHD January), `nomeso` (the 7 single-release cases) | glide `e934448` | `c3637c3` | in the `main` record |
-| `single-2026-11-17` | The 7 single-release cases (times from GLIDE PR 22), with hourly particle positions | glide `e934448` + PR 22 times | `989c805` (run code as `c3637c3`) | in the `main` record |
-
-The deliverables (`delivered/` in each) are what GLIDE reads; `check10`'s footprint file shares
-its name with the full January block, so it is not copied to GLIDE.
-
-How runs like these should be catalogued across projects (satellites, domains, GLIDE) is still
-to be decided; this table is a stopgap until then.
+Every GLIDE run campaign is in the run catalogue (`docs/runs.md`, D30), with its spec version, code
+commit, run record and what was delivered; each folder under
+`/gws/ssde/j25b/acrg/mattrigby/glide-reference-runs/` has its `campaign.yaml`. A campaign folder
+holds one subfolder per run (with its `run.json`, `input.txt` and NAME output), `jobs.txt` (Slurm
+job of each run) and `delivered/` (the §8 files sent to GLIDE). Runs prepared from 1 Dec 2026
+record the code version in `run.json`; for earlier ones the catalogue gives the commit from
+`jobs.txt`.

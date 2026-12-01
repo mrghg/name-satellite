@@ -57,6 +57,15 @@ legacy-reproducing workflow: never add future switches to shared modules (its ch
 `future.Options` fields), shared modules never import `future`, and the legacy tests must keep
 passing. New experimental features go on short branches off main.
 
+## Run campaigns (D30)
+Every set of NAME runs whose results are kept or cited is a campaign:
+`/gws/ssde/j25b/acrg/mattrigby/<project>/<campaign>-<YYYY-MM-DD>/` with a `campaign.yaml`.
+Start one with `uv run python -m name_satellite.run_catalogue new PROJECT CAMPAIGN`, keep its
+`campaign.yaml` up to date (status, outputs, where the raw runs are), then run `... update` and
+commit `docs/run-catalogue.yaml` and `docs/runs.md` (generated: never edit them by hand).
+`... check` reports folders not catalogued. No NAME inputs or met declarations in
+`campaign.yaml`.
+
 ## Rules
 - Tooling: `uv` only (`uv sync`, `uv run ...`, `uv add ...`); never pip-install into the system.
   Python 3.12.

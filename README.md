@@ -107,6 +107,7 @@ dev/scripts/method_studies/      studies behind decisions D19-D23 (layers, parti
 dev/scripts/figures/             figures for the group slides
 src/name_satellite/future/       EXPERIMENTAL future method (setup, processing, reading its file, profiling)
 docs/future/                     the future method's scoping note and draft file format
+docs/runs.md                     catalogue of NAME run campaigns, with docs/run-catalogue.yaml (GENERATED)
 notebooks/                       Jupyter notebooks (`uv sync --group notebooks`)
 data/                            local reference data (git-ignored)
 .claude/skills/name-jasmin/      Claude Code skill: running NAME 8.7.1 on JASMIN (observable behaviour)

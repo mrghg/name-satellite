@@ -35,7 +35,6 @@ FIRST and LAST are the first and last release start times (UTC, e.g. 2019-01-08T
 
 import argparse
 import json
-import subprocess
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -52,6 +51,7 @@ from name_satellite.name_input import (
     run_timing,
 )
 from name_satellite.release_met import release_met_blocks
+from name_satellite.run_catalogue import code_version
 
 # Met requested at each receptor (release_met: suffix, NAME quantity, level). "ground" is 0 m
 # above the model's ground. Topography is the model's ground height above sea level (m), Land
@@ -98,31 +98,6 @@ def run_settings(run_folder, receptor, variant, max_age_hours, positions, thread
     )
     settings = spec.variant_settings(settings, variant)
     return replace(settings, max_age_hours=max_age_hours, particle_positions=positions)
-
-
-def code_version():
-    """Which version of this repository's code is writing a run, for ``run.json``.
-
-    Returns a dict: ``commit`` (the git commit checked out) and ``uncommitted_changes`` (files
-    under ``src/``, ``pyproject.toml`` or ``uv.lock`` that differ from that commit; an empty
-    list means the run was written by exactly that commit). Changes elsewhere (docs, notes,
-    scripts) cannot alter a run and are not listed.
-
-    Raises:
-        subprocess.CalledProcessError if the code is not in a git checkout.
-    """
-    repository = Path(__file__).resolve().parents[3]
-    commit = subprocess.run(
-        ["git", "-C", str(repository), "rev-parse", "HEAD"],
-        capture_output=True, text=True, check=True,
-    ).stdout.strip()  # fmt: skip
-    status = subprocess.run(
-        ["git", "-C", str(repository), "status", "--porcelain", "--",
-         "src", "pyproject.toml", "uv.lock"],
-        capture_output=True, text=True, check=True,
-    ).stdout  # fmt: skip
-    changed = [line[3:] for line in status.splitlines()]
-    return {"commit": commit, "uncommitted_changes": changed}
 
 
 def write_run_folder(
