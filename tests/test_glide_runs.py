@@ -206,6 +206,8 @@ def test_prepare_run_writes_folder(tmp_path):
     record = json.loads((folder / "run.json").read_text())
     assert record["receptor"]["height_m_agl"] == 200.0
     assert record["n_releases"] == 2
+    assert len(record["code_version"]["commit"]) == 40
+    assert isinstance(record["code_version"]["uncommitted_changes"], list)
     with pytest.raises(FileExistsError):
         prepare_run(folder, "CBW-200", "2019-01-08T00", "2019-01-08T01")
     plan = pd.read_csv(folder / "plan.csv")

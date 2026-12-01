@@ -12,8 +12,9 @@ What goes in (spec §8 list): model and patch; one complete input file; the met 
 levels, interval); the receptor's model ground height and surface type; the Lamont surface
 pressures (if any); the domain top and what happens there; the main settings; the unit
 conversion; the random seed setting of each run; wall time, threads and hardware of each run
-(from Slurm, ``sacct``); departures from the spec. Values measured from the met files themselves
-are passed in (``MET_DESCRIPTION``) with the date they were read.
+(from Slurm, ``sacct``); departures from the spec. Each run also gets the git commit of this code
+that wrote it (from ``run.json``, ``prepare.code_version``). Values measured from the met files
+themselves are passed in (``MET_DESCRIPTION``) with the date they were read.
 """
 
 import json
@@ -49,6 +50,12 @@ PATCH_DESCRIPTION = (
 TOP_DESCRIPTION = (
     "NAME's computational domain top is 20,000 m above the model's ground. A particle that "
     "rises above it is removed; its end record has fate 'top'."
+)
+
+# Runs prepared before 1 Dec 2026 did not record the code version in ``run.json``.
+CODE_VERSION_NOT_RECORDED = (
+    "not recorded in run.json (runs prepared before 1 Dec 2026); see docs/glide-reference-runs.md, "
+    "Campaigns"
 )
 
 CONVERSION = (
@@ -161,6 +168,7 @@ def build_record(runs, departures, notes=None, surface_pressure_csv=None):
                 "variant": record["variant"],
                 "random_seed": record["settings"]["random_seed"],
                 "name_build": record["name_build"],
+                "code_version": record.get("code_version", CODE_VERSION_NOT_RECORDED),
                 "slurm": usage.get(str(run["job"]), {}),
                 "hardware": "JASMIN LOTUS2 (node in slurm.node)",
             }

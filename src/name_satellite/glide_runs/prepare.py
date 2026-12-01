@@ -15,7 +15,8 @@ A run is one receptor, a list of hourly release times, and a variant of the sett
   grid (``Positions_C1.txt``; single-release runs, §9);
 * ``job.sbatch``: runs NAME (the ACRG-patched build by default, whose fate records name each
   particle and why it stopped) and fails if NAME's error file is not empty;
-* ``run.json``: what was asked for (receptor, times, variant, settings) for the run record.
+* ``run.json``: what was asked for (receptor, times, variant, settings) for the run record,
+  and which version of this code wrote the run (``code_version``).
 
 The met (Mk10, plain files: restoring makes links) is restored by a separate job,
 ``restore_met.sbatch``, into ``met_folder``, which several runs may share; submit it first and
@@ -34,6 +35,7 @@ FIRST and LAST are the first and last release start times (UTC, e.g. 2019-01-08T
 
 import argparse
 import json
+import subprocess
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -98,6 +100,31 @@ def run_settings(run_folder, receptor, variant, max_age_hours, positions, thread
     return replace(settings, max_age_hours=max_age_hours, particle_positions=positions)
 
 
+def code_version():
+    """Which version of this repository's code is writing a run, for ``run.json``.
+
+    Returns a dict: ``commit`` (the git commit checked out) and ``uncommitted_changes`` (files
+    under ``src/``, ``pyproject.toml`` or ``uv.lock`` that differ from that commit; an empty
+    list means the run was written by exactly that commit). Changes elsewhere (docs, notes,
+    scripts) cannot alter a run and are not listed.
+
+    Raises:
+        subprocess.CalledProcessError if the code is not in a git checkout.
+    """
+    repository = Path(__file__).resolve().parents[3]
+    commit = subprocess.run(
+        ["git", "-C", str(repository), "rev-parse", "HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()  # fmt: skip
+    status = subprocess.run(
+        ["git", "-C", str(repository), "status", "--porcelain", "--",
+         "src", "pyproject.toml", "uv.lock"],
+        capture_output=True, text=True, check=True,
+    ).stdout  # fmt: skip
+    changed = [line[3:] for line in status.splitlines()]
+    return {"commit": commit, "uncommitted_changes": changed}
+
+
 def write_run_folder(
     run_folder, plan, settings, job_name, qos, time, memory, patched=True, record=None
 ):
@@ -148,6 +175,7 @@ def write_run_folder(
 
     full_record = {
         "spec_version": spec.SPEC_VERSION,
+        "code_version": code_version(),
         **(record or {}),
         "n_releases": len(plan),
         "name_build": "ACRG-patched 8.7.1 (fate records)" if patched else "NAME 8.7.1",

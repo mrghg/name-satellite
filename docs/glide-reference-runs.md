@@ -23,15 +23,25 @@ or column code. Code: `src/name_satellite/glide_runs/`.
 
 1. **Prepare a run** (`glide_runs.prepare`): one receptor, a list of hourly release times and a
    variant. Writes `plan.csv` (one NAME source per release, `glide_runs.plan`), `input.txt`,
-   `job.sbatch`, `restore_met.sbatch` and `run.json`.
+   `job.sbatch`, `restore_met.sbatch` and `run.json`. `run.json` records the git commit of
+   this code and any uncommitted changes to it (`prepare.code_version`); commit before
+   preparing runs you will deliver.
    ```
    uv run python -m name_satellite.glide_runs.prepare RUN_FOLDER MHD 2019-01-08T00 2019-01-08T23
    ```
 2. **Run on LOTUS2**: submit `restore_met.sbatch`, then `job.sbatch` with
    `--dependency=afterok:<restore job>`. NAME is the ACRG-patched 8.7.1 build (its fate records
    carry each particle's index and why it stopped).
-3. **Deliver** (to do: `glide_runs.deliver`): per receptor, block and run, the §8 footprint file
-   and `_end` file, and the run record.
+3. **Deliver** (`glide_runs.deliver`): per receptor, block and run, the §8 footprint file, the
+   `_end` file and (single-release runs) the `_positions` file. Lamont's two week-long runs per
+   block are joined here.
+   ```
+   uv run python -m name_satellite.glide_runs.deliver OUT_FOLDER RECEPTOR BLOCK RUN RUN_FOLDER...
+   ```
+4. **Check** (`dev/scripts/glide_tests/`): `check_blocks.py` (whole blocks), `check_seeds.py`
+   (repeat-seed runs differ), `check10.py` (§10 one-day check).
+5. **Run record** (`dev/scripts/glide_tests/write_main_record.py MAIN_FOLDER [OTHER_FOLDER ...]`):
+   one YAML file for every completed run listed in each folder's `jobs.txt`.
 
 Raw output and deliverables go to `/gws/ssde/j25b/acrg/mattrigby/glide-reference-runs/`
 (restricted: NAME output and the run record, which contains NAME's met declarations, never go
@@ -71,8 +81,24 @@ into a git repository). Tests go to `/work/scratch-pw5/$USER/name-satellite/glid
   give identical fate records but one footprint value differs in the 7th significant figure.
   Each 240 h one-day run took 21-31 min on 8 threads (about 5 GB).
 
-## Still to do
+## Campaigns
 
-- Lamont: hourly model surface pressure at the receptor (met-only run), then the column plan.
-- Send the §10 files and run record to the GLIDE side; then the blocks (14 `main` runs), the
-  repeat-seed, single-release, `nomeso` and `group` runs.
+Every GLIDE run made so far, under `/gws/ssde/j25b/acrg/mattrigby/glide-reference-runs/` on the
+ACRG GWS. Each folder holds one subfolder per run (with its `run.json`, `input.txt` and NAME
+output), `jobs.txt` (Slurm job of each run) and `delivered/` (the §8 files sent to GLIDE).
+Runs prepared before 1 Dec 2026 did not record the code version in `run.json`. The commits below
+are from the first line of each folder's `jobs.txt`, written when the runs were submitted
+(check10's from the dates); uncommitted changes at the time cannot be ruled out.
+
+| Folder | What | Spec | Code | Run record |
+|---|---|---|---|---|
+| `check10-2026-11-16` | §10 one-day check at Mace Head: Fixed, Fixed repeat, Random, stock build (4 runs) | glide `19a7b8f` | before `c3637c3` (prepared 17:44, committed 19:26) | `run_record_NAME_check10.yaml` |
+| `main-2026-11-16` | `main`: 7 receptors × 2 blocks; Lamont split into two week-long runs per block (16 runs); Lamont surface pressures | glide `e934448` | `c3637c3` | `run_record_NAME_main.yaml` (also covers the two folders below) |
+| `sensitivity-2026-11-17` | `seed1`-`seed5` (MHD, JFJ, CBW-20, January; `_try2` reruns after a bad node), `group` (MHD January), `nomeso` (the 7 single-release cases) | glide `e934448` | `c3637c3` | in the `main` record |
+| `single-2026-11-17` | The 7 single-release cases (times from GLIDE PR 22), with hourly particle positions | glide `e934448` + PR 22 times | `989c805` (run code as `c3637c3`) | in the `main` record |
+
+The deliverables (`delivered/` in each) are what GLIDE reads; `check10`'s footprint file shares
+its name with the full January block, so it is not copied to GLIDE.
+
+How runs like these should be catalogued across projects (satellites, domains, GLIDE) is still
+to be decided; this table is a stopgap until then.
