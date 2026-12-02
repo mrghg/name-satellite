@@ -144,6 +144,7 @@ from name_satellite.release_met import MAX_SOUNDINGS, release_met_soundings
 from name_satellite.releases import (
     MODELLED_LEVELS,
     PARTICLE_RATES,
+    RELEASE_SECONDS,
     build_release_plan,
     check_modelled_levels,
     height_above_model_ground_m,
@@ -249,7 +250,9 @@ def release_boxes(obs):
     return (obs["dlon"].values, obs["dlat"].values) if "dlat" in obs else None
 
 
-def grouped_release_plan(obs, site, n_levels, pressure_levels_hpa=None, particle_rates=None):
+def grouped_release_plan(
+    obs, site, n_levels, pressure_levels_hpa=None, particle_rates=None, release_seconds=60
+):
     """Release groups (D20) and their release plan for one day.
 
     Args:
@@ -258,6 +261,7 @@ def grouped_release_plan(obs, site, n_levels, pressure_levels_hpa=None, particle
         n_levels: number of modelled levels (``releases.MODELLED_LEVELS``, D21).
         pressure_levels_hpa: optional (sounding, level) levels to release at (D19-scaled).
         particle_rates: particles/s per level (``releases.PARTICLE_RATES``, D22); default legacy.
+        release_seconds: length of each release (``releases.RELEASE_SECONDS``; 60 s legacy).
 
     Returns:
         (plan, members): the release plan (one set of releases per group, with a
@@ -267,7 +271,8 @@ def grouped_release_plan(obs, site, n_levels, pressure_levels_hpa=None, particle
     points, members = release_points(obs, groups, site.footprint_km, pressure_levels_hpa)
     boxes = (points["dlon"].values, points["dlat"].values)
     plan = build_release_plan(points, n_levels=n_levels, footprint_diameter_km=site.footprint_km,
-                              box_degrees=boxes, particle_rates=particle_rates)  # fmt: skip
+                              box_degrees=boxes, particle_rates=particle_rates,
+                              release_seconds=release_seconds)  # fmt: skip
     return plan, members
 
 
@@ -322,11 +327,14 @@ def prepare_day(product, site, day, month_folder, threads=THREADS, test=False):
     # number of releases and the run timing.
     obs = to_obs(table)
     n_levels = MODELLED_LEVELS[product]
+    seconds = RELEASE_SECONDS.get(product, 60)
     sounding_plan = build_release_plan(obs, n_levels=n_levels,
                                        footprint_diameter_km=site.footprint_km,
-                                       box_degrees=release_boxes(obs))  # fmt: skip
+                                       box_degrees=release_boxes(obs),
+                                       release_seconds=seconds)  # fmt: skip
     plan, members = grouped_release_plan(obs, site, n_levels,
-                                         particle_rates=PARTICLE_RATES[product])  # fmt: skip
+                                         particle_rates=PARTICLE_RATES[product],
+                                         release_seconds=seconds)  # fmt: skip
     settings = run_settings(site, run_folder, day, threads, test)
     qos = "debug" if test else "standard"
 
@@ -417,8 +425,9 @@ def write_main_input(run_folder):
     n_levels = MODELLED_LEVELS[info["product"]]
     check_modelled_levels(obs, scaled, surface["domain_top_hpa"].to_numpy(), n_levels)
     rates = PARTICLE_RATES[info["product"]]
+    seconds = RELEASE_SECONDS.get(info["product"], 60)
     plan, members = grouped_release_plan(obs, site, n_levels, pressure_levels_hpa=scaled,
-                                         particle_rates=rates)  # fmt: skip
+                                         particle_rates=rates, release_seconds=seconds)  # fmt: skip
     members.to_csv(run_folder / "release_groups.csv", index=False)
     plan.to_csv(run_folder / "release_plan.csv", index=False)
     settings = run_settings(site, run_folder, day, info["threads"], info["test"])

@@ -62,7 +62,9 @@ def test_hourly_soundings_average_the_good_measurements(em27_root, tmp_path):
     table = em27.day_table("WEY", "2025-05-12", tmp_path / "cache", root=em27_root)
     assert list(table["sounding_id"].values) == ["WEY-SN196-2025051210", "WEY-SN196-2025051211"]
     assert list(table["n_measurements"].values) == [2, 2]  # the flagged 10:50 one is dropped
-    assert table["time"].values[0] == np.datetime64("2025-05-12T10:15:00")
+    # Stamped at the start of the hour (released over it); mean time 10:15 kept as an offset.
+    assert table["time"].values[0] == np.datetime64("2025-05-12T10:00:00")
+    assert table["measurement_offset_s"].values[0] == pytest.approx(900.0)
     assert table["xch4"].values == pytest.approx([1910.0, 1885.0])  # ppm -> ppb
     assert table["xco"].values == pytest.approx([90.0, 90.0])
     assert table["xco2"].values == pytest.approx([420.0, 420.0])
@@ -111,7 +113,7 @@ def test_observation_files_carry_every_species(em27_root, tmp_path):
     legacy = legacy_obs(obs, "co")
     assert legacy["xco"].dims == ("time",)
     assert "xch4" not in legacy
-    assert legacy["time"].values[0] == np.datetime64("2025-05-12T10:15:00")
+    assert legacy["time"].values[0] == np.datetime64("2025-05-12T10:00:00")
     name = footprint_file_name("EM27-WEY", "ch4", "EUROPE", "2025-05")
     assert name == "EM27-WEY-XCH4-column_EUROPE_202505.nc"
 
@@ -159,3 +161,27 @@ def test_release_met_accepts_levels_printed_identically(monkeypatch, tmp_path):
     soundings["z_pa"] = [100250.0]
     with pytest.raises(ValueError, match="can't identify level"):
         release_met.read_release_met(tmp_path, soundings)
+
+
+def test_em27_soundings_release_over_their_clock_hour(em27_root, tmp_path):
+    from name_satellite.legacy_output import instrument_of
+    from name_satellite.name_input import particle_rate
+    from name_satellite.releases import PARTICLE_RATES, RELEASE_SECONDS, build_release_plan
+
+    assert particle_rate(30) == "30/sec"
+    assert particle_rate(0.5) == "30/min"
+    assert particle_rate(1 / 3600) == "1/hr"
+    with pytest.raises(ValueError, match="whole number"):
+        particle_rate(1e-5)
+    table = em27.day_table("WEY", "2025-05-12", tmp_path / "cache", root=em27_root)
+    obs = to_obs(table)
+    plan = build_release_plan(obs, n_levels=16, footprint_diameter_km=1.0,
+                              particle_rates=PARTICLE_RATES[em27.PRODUCT],
+                              release_seconds=RELEASE_SECONDS[em27.PRODUCT])  # fmt: skip
+    first = plan.iloc[0]
+    # NAME's backwards run: released from the end of the hour back to its start.
+    assert first["release_end"] == pd.Timestamp("2025-05-12 10:00")
+    assert first["release_start"] == pd.Timestamp("2025-05-12 11:00")
+    # 1,800 particles per level, as a 60-s GOSAT release at 30/s.
+    assert first["particles_per_second"] * RELEASE_SECONDS[em27.PRODUCT] == pytest.approx(1800)
+    assert list(instrument_of(obs["sounding_id"].values)) == ["SN196", "SN196"]

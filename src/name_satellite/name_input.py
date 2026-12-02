@@ -403,6 +403,21 @@ def source_vertical(release):
     return "Pa", release.z_pa, release.dz_pa
 
 
+def particle_rate(per_second):
+    """NAME's ``# Particles`` rate for ``per_second`` particles/s, as a whole number per second,
+    minute or hour (NAME accepts ``N/sec``, ``N/min``, ``N/hr``), e.g. 30 -> "30/sec",
+    0.5 -> "30/min".
+
+    Raises:
+        ValueError if no whole number per hour gives the rate.
+    """
+    for factor, unit in ((1, "sec"), (60, "min"), (3600, "hr")):
+        count = per_second * factor
+        if abs(count - round(count)) < 1e-9 and round(count) > 0:
+            return f"{round(count)}/{unit}"
+    raise ValueError(f"Particle rate {per_second}/s is not a whole number per hour")
+
+
 def sources_and_requests_block(plan, settings, timing):
     """One cuboid source and one integrated mixing-ratio field request per release.
 
@@ -424,7 +439,8 @@ def sources_and_requests_block(plan, settings, timing):
         lines.append(
             f"{release.source_name}, {release.release_start.strftime(NAME_TIME_FORMAT)}, "
             f"{release.release_end.strftime(NAME_TIME_FORMAT)}, "
-            f"{release.particles_per_second}/sec, INERT-TRACER 1.0 g/s, Cuboid, Lat-Long, "
+            f"{particle_rate(release.particles_per_second)}, INERT-TRACER 1.0 g/s, Cuboid, "
+            "Lat-Long, "
             f"{z_coord}, , , No, {dz_metres}, {release.lon!r}, {release.lat!r}, {z!r}, "
             f"{release.dlon!r}, {release.dlat!r}, {dz!r}, 0.0, Yes, No, 0.0, 0.0, infinity, Yes"
         )

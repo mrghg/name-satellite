@@ -193,6 +193,8 @@ import `future`, and the legacy validation tests keep passing.
 - ☑ Test: Weybourne, May 2025 (Mk11 met; 22 days, 138 hourly soundings; campaign
   `EM27-WEY_202505_test-2026-12-01`): every run completed (2.3-5.4 h on 4 threads, at most 16.1 GB),
   legacy-layout files for XCH4, XCO2 and XCO. Column starts at the instrument (D31).
+- ◐ Releases over the whole clock hour (D31, amended 2 Dec 2026): written and tested; the Weybourne
+  May 2025 files above still have 1-min releases and need rerunning.
 - ☐ The other nine sites and months; Mk12 (2026) once its memory is measured (see above).
 - ☐ The D23 (sounding-keyed) layout for EM27, when the inversion reads it.
 

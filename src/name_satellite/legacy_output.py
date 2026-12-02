@@ -32,11 +32,13 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import xarray as xr
 
 from name_satellite.em27 import SPECIES, table_names
 from name_satellite.processing import process_day
+from name_satellite.releases import RELEASE_SECONDS
 from name_satellite.validation.legacy_pipeline import write_legacy_fp_file
 
 FACE_DIMS = {"n": "lon", "s": "lon", "e": "lat", "w": "lat"}
@@ -87,14 +89,15 @@ def legacy_obs(obs, species):
     """One day's observation file (``observations.to_obs`` layout) as a legacy observation file
     for one species: keyed by time, with ``x<gas>``, ``x<gas>_uncertainty``,
     ``x<gas>_averaging_kernel``, ``<gas>_profile_apriori``, ``pressure_levels``,
-    ``pressure_weights``, ``lat``, ``lon``, ``exposure_id`` and ``n_measurements``.
+    ``pressure_weights``, ``lat``, ``lon``, ``exposure_id``, ``n_measurements`` and
+    ``measurement_offset_s`` (mean measurement time after the start of the hour, s).
 
     Raises:
         ValueError if two soundings share a time.
     """
     x, sigma, kernel, prior = table_names(species)
     names = ["time", "lat", "lon", x, sigma, "pressure_levels", "pressure_weights", kernel, prior,
-             "exposure_id", "n_measurements"]  # fmt: skip
+             "exposure_id", "n_measurements", "measurement_offset_s"]  # fmt: skip
     out = obs[names].swap_dims({"sounding_id": "time"}).set_coords("time")
     out = out.drop_vars("sounding_id")
     if pd.DatetimeIndex(out["time"].values).has_duplicates:
@@ -114,8 +117,19 @@ def obs_file_name(day, species):
     return f"em27-sun_em27_{pd.Timestamp(day):%Y%m%d}_{species}-column.nc"
 
 
+def instrument_of(sounding_ids):
+    """Instrument serial of each EM27 sounding ID (``<CODE>-SN<serial>-<YYYYMMDDHH>``)."""
+    return np.array([str(s).split("-")[1] for s in sounding_ids])
+
+
 def write_month(month_folder, out_folder, species=tuple(SPECIES)):
     """Process every day of a month folder per species and write the legacy-layout files.
+
+    One footprint file per species, and daily observation files per species, for the site; when
+    the month has soundings from more than one instrument at the site (Leicester), one set per
+    instrument instead (``<SITE>-SN<serial>``): their hourly soundings share times, and the
+    legacy layout is keyed by time. The time variable's ``period`` is the release length
+    (``releases.RELEASE_SECONDS``: one hour for EM27).
 
     Returns the paths written. Raises FileExistsError if one exists already.
     """
@@ -125,36 +139,52 @@ def write_month(month_folder, out_folder, species=tuple(SPECIES)):
         raise ValueError(f"No day folders in {month_folder}")
     info = json.loads((days[0] / "day.json").read_text())
     site = info["site"]
+    release_hours = RELEASE_SECONDS.get(info["product"], 60) / 3600
+    obs_days = {}
+    for day_folder in days:
+        with xr.open_dataset(day_folder / f"obs_{site}_{day_folder.name}.nc") as f:
+            obs_days[day_folder.name] = f.load()
+    serials = sorted({s for o in obs_days.values() for s in instrument_of(o["sounding_id"].values)})
+    names = {s: site if len(serials) == 1 else f"{site}-{s}" for s in serials}
+
     written = []
     for gas in species:
         kernel = table_names(gas)[2]
-        parts = []
+        parts = {s: [] for s in serials}
         for day_folder in days:
             day_ds = process_day(day_folder, kernel_variable=kernel)
-            parts.append(legacy_footprints(day_ds))
-            with xr.open_dataset(day_folder / f"obs_{site}_{day_folder.name}.nc") as f:
-                obs = legacy_obs(f.load(), gas)
-            path = out_folder / "obs" / site / obs_file_name(day_folder.name, gas)
+            day_serials = instrument_of(day_ds["sounding_id"].values)
+            obs = obs_days[day_folder.name]
+            obs_serials = instrument_of(obs["sounding_id"].values)
+            for serial in sorted(set(day_serials)):
+                chosen = day_serials == serial  # footprints are in sounding order
+                one = day_ds.isel(sounding_id=chosen, footprint=chosen)
+                parts[serial].append(legacy_footprints(one))
+                legacy = legacy_obs(obs.isel(sounding_id=obs_serials == serial), gas)
+                path = out_folder / "obs" / names[serial] / obs_file_name(day_folder.name, gas)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                if path.exists():
+                    raise FileExistsError(path)
+                legacy.to_netcdf(path)
+                written.append(path)
+        for serial in serials:
+            month = xr.concat(parts[serial], dim="time").sortby("time")
+            month.attrs = dict(parts[serial][0].attrs)
+            month.attrs.update({"site": site, "instrument": serial, "species": gas,
+                                "averaging_kernel": kernel, "domain": day_ds.attrs["domain"],
+                                "met": day_ds.attrs["met"],
+                                "model_version": day_ds.attrs["model_version"]})  # fmt: skip
+            stamp = pd.Timestamp(month["time"].values[0])
+            name = footprint_file_name(names[serial], gas, day_ds.attrs["domain"], stamp)
+            path = out_folder / "footprints" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             if path.exists():
                 raise FileExistsError(path)
-            obs.to_netcdf(path)
+            write_legacy_fp_file(month, path, release_duration_hours=release_hours,
+                                 rounding="none")  # fmt: skip
+            _add_attributes(path, month.attrs)
             written.append(path)
-        month = xr.concat(parts, dim="time").sortby("time")
-        month.attrs = dict(parts[0].attrs)
-        month.attrs.update({"site": site, "species": gas, "averaging_kernel": kernel,
-                            "domain": day_ds.attrs["domain"], "met": day_ds.attrs["met"],
-                            "model_version": day_ds.attrs["model_version"]})  # fmt: skip
-        stamp = pd.Timestamp(month["time"].values[0])
-        name = footprint_file_name(site, gas, day_ds.attrs["domain"], stamp)
-        path = out_folder / "footprints" / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if path.exists():
-            raise FileExistsError(path)
-        write_legacy_fp_file(month, path, release_duration_hours=1 / 60, rounding="none")
-        _add_attributes(path, month.attrs)
-        written.append(path)
-        print(path, month.sizes["time"], "soundings")
+            print(path, month.sizes["time"], "soundings")
     return written
 
 

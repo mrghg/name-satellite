@@ -23,7 +23,8 @@ The UK EM27/SUN network's daily COCCON (PROFFAST) files go through the same runs
 product (`PRODUCT` = `"EM27 PROFFAST v2.4"`, `SITE` = `EM27-<CODE>`, e.g. `EM27-WEY`, in the
 EUROPE domain). Instead of downloading an L2 file, `prepare` reads the site's files of the day
 (copied to scratch first) and `em27.day_table` averages the good measurements of each instrument
-and clock hour into one sounding, put on the satellite pipeline's 20 levels (16 released, from
+and clock hour into one sounding (stamped at the start of the hour and released over the whole
+hour), put on the satellite pipeline's 20 levels (16 released, from
 the instrument to 100 hPa; the release layers start at the instrument, not the model ground,
 unless it is below the model ground) with dry-air pressure weights and layer-mean averaging kernels and priors
 for XCH4, XCO2 and XCO. Steps 2-4 are unchanged. Step 6 runs once per species

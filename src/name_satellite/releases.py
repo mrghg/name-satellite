@@ -236,9 +236,15 @@ PARTICLE_RATES = {
     "GOSAT-1 v10.0": (30,) * 13 + (10, 3, 3),
     "GOSAT-2 v2.0": (30,) * 13 + (10, 3, 3),
     # EM27 (D31): its 16 layers carry nearly equal shares of the column (~6% each, up to 100 hPa),
-    # unlike GOSAT's thin upper levels, so all release 30/s.
-    "EM27 PROFFAST v2.4": (30,) * 16,
+    # unlike GOSAT's thin upper levels, so every level gets the 1,800 particles of a GOSAT 30/s
+    # level: 30 per minute over the hour-long release (RELEASE_SECONDS).
+    "EM27 PROFFAST v2.4": (0.5,) * 16,
 }
+
+# Length of each release (s) per product; 60 s (legacy) when not listed. EM27 soundings are
+# hourly means, so each releases over its whole clock hour (D31; a known approximation when the
+# instrument measured for only part of the hour).
+RELEASE_SECONDS = {"EM27 PROFFAST v2.4": 3600}
 
 
 def particles_per_second(level_number, level_split=12, low_rate=30, high_rate=3):
@@ -350,8 +356,9 @@ def build_release_plan(
     if particle_rates is None:
         rates = [particles_per_second(level, level_split) for level in range(1, n_levels + 1)]
     else:
-        rates = [int(rate) for rate in particle_rates]
-        if len(rates) != n_levels or min(rates) < 1:
+        # Whole rates stay integers (GOSAT); EM27's hour-long releases use 0.5/s (30 per minute).
+        rates = [int(r) if float(r).is_integer() else float(r) for r in particle_rates]
+        if len(rates) != n_levels or min(rates) <= 0:
             raise ValueError(f"Need {n_levels} positive particle rates; got {particle_rates}")
     rows = []
     for p in range(n_points):

@@ -20,7 +20,10 @@ What this module makes (``day_table``)
 One **sounding per instrument and hour** (as the legacy ``acrg.satellite.tccon`` code): the good
 measurements (``qual_flag == 1``) of each clock hour are averaged. Per sounding:
 
-* time: the mean time of its measurements (whole seconds); legacy TCCON used the start of the hour.
+* time: the start of the clock hour, as legacy TCCON; NAME releases its particles evenly over the
+  whole hour (``releases.RELEASE_SECONDS``), whether or not the instrument measured all of it (a
+  known approximation, D31). ``measurement_offset_s``: the mean measurement time, in seconds
+  after the start of the hour;
 * xch4 (ppb), xco2 (ppm), xco (ppb): means; uncertainties: the largest of the hour's
   (as legacy TCCON: errors of measurements minutes apart are not independent);
 * the column on the satellite pipeline's 20-level layout, so ``prepare``, ``releases`` and
@@ -231,7 +234,9 @@ def hourly_soundings(ds, code):
         mean_seconds = nanoseconds.mean() / 1e9
         row = {
             "sounding_id": f"{code}-SN{ds.attrs['serial']}-{hour:%Y%m%d%H}",
-            "time": pd.Timestamp(round(mean_seconds), unit="s"),
+            # The start of the clock hour: NAME releases over the whole hour (D31).
+            "time": hour,
+            "measurement_offset_s": mean_seconds - hour.value / 1e9,
             "pressure_levels": levels,
             "pressure_weight": weight,
             "n_measurements": len(chosen),
@@ -257,6 +262,10 @@ def _table(rows, ds, code):
         "xch4_quality_flag": (sounding, np.zeros(n, dtype=int)),  # only good hours are kept
         "retr_flag": (sounding, np.zeros(n, dtype=int)),  # land
         "n_measurements": (sounding, np.array([r["n_measurements"] for r in rows], dtype=int)),
+        "measurement_offset_s": (
+            sounding,
+            np.array([r["measurement_offset_s"] for r in rows], dtype=float),
+        ),
         "pressure_levels": ((sounding, "level"), _stack(rows, "pressure_levels")),
         "pressure_weight": ((sounding, "level"), _stack(rows, "pressure_weight")),
     }
@@ -273,7 +282,8 @@ def _table(rows, ds, code):
         "product_version": "2.4",
         "source_file": ds.attrs["file_name"],
         "bias_correction": "none stated",
-        "time_resolution": "hourly means of good measurements (qual_flag 1); time = mean time",
+        "time_resolution": "hourly means of good measurements (qual_flag 1); time = start of the "
+        "clock hour (released over the whole hour); measurement_offset_s = mean time after it",
         "site_code": code,
         "instrument_serial": ds.attrs["serial"],
         "instrument_height_m_asl": float(ds["obs_height"]),

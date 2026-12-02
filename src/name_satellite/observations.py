@@ -428,6 +428,7 @@ OPTIONAL_VARIABLES = {
     "xco_averaging_kernel": "1",
     "co_profile_apriori": "1e-9",
     "n_measurements": "1",
+    "measurement_offset_s": "s",
 }
 
 _UNITS = {

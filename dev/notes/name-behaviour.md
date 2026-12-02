@@ -75,6 +75,10 @@ repository.
   release); runs releasing up to 0.97 M finished (10-day runs, Jan 2013). `future.setup` sets it
   equal to `Max # Particles`.
 
+## Particle rates (2 Dec 2026)
+- `# Particles` takes a rate per second, minute or hour (`30/sec`, `30/min`, `1/hr`): an
+  hour-long release of 1,800 particles is `30/min`.
+
 ## Output formats
 - Output Format letters: I = include grid indices, A = align columns, Z = also write all-zero grid
   points (the default omits them), 2 = legacy NAME II layout (NAME docs B01, A01 Table 1.12). We
