@@ -32,8 +32,13 @@ for XCH4, XCO2 and XCO. Steps 2-4 are unchanged. Step 6 runs once per species
 legacy layout the inversion reads today: one footprint file per species and month
 (`EM27-WEY-XCH4-column_EUROPE_202505.nc`) and daily observation files:
 
-    uv run python -m name_satellite.prepare "EM27 PROFFAST v2.4" EM27-WEY 2025-05 WORK
+    uv run python -m name_satellite.prepare "EM27 PROFFAST v2.4" EM27-WEY 2025-05 WORK [--ukv]
     uv run python -m name_satellite.legacy_output WORK/EM27-WEY_EM27_PROFFAST_v2.4_202505 OUT
+
+`--ukv` (D32, EUROPE domain only) nests the UKV met inside the global met: NAME uses UKV where it
+covers a particle. Stock NAME takes at most 20 met definitions, so only the global partitions the
+domain needs are kept (2, 5, 6, 9; a reduced definition file is written beside each input), and a
+second restore job links the UKV met. The month folder name ends in `_UKV`.
 
 ## Preparing runs from current L2 data (`name_satellite/prepare.py`)
 `python -m name_satellite.prepare PRODUCT SITE YYYY-MM WORK [--test]` chains steps 1-4 for a

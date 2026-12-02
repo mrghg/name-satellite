@@ -66,6 +66,11 @@ repository.
   not; debug runs, 24 Nov 2026). The ACRG-patched build allows 1,000 (raised 24 Nov 2026 for the
   future-method grids). Rebuilt with that change, it reproduced the previous build's output except
   one fields value in its 7th significant figure (two runs of the previous build were identical).
+- NWP met definitions: **at most 20 per run** in stock 8.7.1. UKV (16 partitions) nested in the
+  full global Mk11 (14) stopped at once with an error that there are too many NWP met definitions
+  (2 Dec 2026). The NAME team's own nesting uses one global partition; the group's legacy UKV runs
+  kept global partitions 2, 5, 6 and 9 (those a EUROPE domain overlaps; their 8.6 build also
+  raised the limit). Definitions count when the definition files are read, whether used or not.
 - Threads: NAME will not use more threads than OpenMP offers, so the job's CPUs, `OMP_NUM_THREADS`
   and the input file's `Threads` must be equal (`lotus.py`).
 - `Max # Full Particles` (particles under the near-source turbulence scheme) behaves as a limit on
@@ -74,6 +79,14 @@ repository.
   "Full particle creation stopped because array is full" (at most 0.37 M were within an hour of
   release); runs releasing up to 0.97 M finished (10-day runs, Jan 2013). `future.setup` sets it
   equal to `Max # Particles`.
+
+## Nesting UKV in global met (2 Dec 2026, stock 8.7.1)
+- The NAME team's 8.7.1 demo has stock declarations for UKV alone (`Use_UM1p5km_Mk4_L57PTpp.txt`)
+  and UKV nested in one global partition (`Use_UM1p5km_Mk4_L57PT_UMG_Mk11_L59PT2.txt`: global PT2
+  covers about 45°W-45°E, 25-80°N, smaller than a EUROPE domain). Nesting = the UKV flows listed
+  before the global ones in every "Flow Order" block (Update, Convert, Flow, Cloud, Rain).
+- The UKV archive (`LimitedArea/UM1p5km_Mk4PT/PT1..PT16`) is hourly, plain files (link, don't
+  copy), I and M file per time and partition, from 1 Jul 2017; ~5.8 GB per day.
 
 ## Particle rates (2 Dec 2026)
 - `# Particles` takes a rate per second, minute or hour (`30/sec`, `30/min`, `1/hr`): an

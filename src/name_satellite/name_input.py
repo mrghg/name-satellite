@@ -55,7 +55,15 @@ from pathlib import Path
 
 import pandas as pd
 
-from name_satellite.met import DEMO_UTILITIES, NAME_DIR, NAME_GWS, MetVersion
+from name_satellite.met import (
+    DEMO_UTILITIES,
+    NAME_DIR,
+    NAME_GWS,
+    PARTITION,
+    MetVersion,
+    reduced_definition_name,
+    reduced_definition_text,
+)
 from name_satellite.release_met import release_met_blocks, release_met_soundings
 
 NAME_TIME_FORMAT = "%d/%m/%Y %H:%M:%S"
@@ -117,6 +125,13 @@ class RunSettings:
     domain: DispersionDomain
     met_version: MetVersion
     met_folder: str  # where met files are restored to (scratch)
+    # UKV nested inside the global met (D32): its ``met.UKV_VERSIONS`` entry and met folder, or
+    # None for global met only (the satellite runs).
+    nested_met_version: MetVersion | None = None
+    nested_met_folder: str | None = None
+    # Global partitions to keep (D32: NAME's limit of met definitions), or None for all. The
+    # reduced definition file is written beside the input (``write_met_definition``).
+    global_partitions: tuple[int, ...] | None = None
     max_age_hours: int = 720  # 30 days
     sync_minutes: int = 6
     max_particles: int = 7_000_000
@@ -240,10 +255,37 @@ def timer_block(settings):
     return f"Timer Options:\nUse Timers?, Summary Only?\n{use}, Yes\n"
 
 
+def global_definition_path(settings):
+    """The global met definition file the run reads: NAME's own, or the reduced one written
+    beside the input (``settings.global_partitions``, D32)."""
+    if settings.global_partitions is None:
+        return (
+            Path(settings.name_dir) / "Resources" / "Defns" / settings.met_version.definition_file
+        )
+    name = reduced_definition_name(settings.met_version, settings.global_partitions)
+    return Path(settings.output_folder).parent / name
+
+
+def write_met_definition(settings):
+    """Write the reduced global met definition beside the input, if the run uses one (D32).
+
+    Derived from NAME's own file in ``settings.name_dir`` (only on scratch, with the run).
+    Returns its path, or None.
+    """
+    if settings.global_partitions is None:
+        return None
+    source = Path(settings.name_dir) / "Resources" / "Defns" / settings.met_version.definition_file
+    path = global_definition_path(settings)
+    path.write_text(reduced_definition_text(source, settings.global_partitions))
+    return path
+
+
 def files_and_coordinates_block(settings):
-    definition = (
-        Path(settings.name_dir) / "Resources" / "Defns" / settings.met_version.definition_file
-    )
+    defns = Path(settings.name_dir) / "Resources" / "Defns"
+    definitions = [global_definition_path(settings)]
+    if settings.nested_met_version is not None:
+        definitions.insert(0, defns / settings.nested_met_version.definition_file)
+    files = "".join(f"{definition}\n" for definition in definitions)
     return (
         "Output Options:\n"
         "Folder\n"
@@ -251,7 +293,7 @@ def files_and_coordinates_block(settings):
         "\n"
         "Input Files:\n"
         "File names\n"
-        f"{definition}\n"
+        f"{files}"
         "\n"
         "Horizontal Coordinate Systems:\n"
         "Name\n"
@@ -461,23 +503,109 @@ def sources_and_requests_block(plan, settings, timing):
     return "\n".join(lines) + "\n"
 
 
-def met_declarations_block(settings):
-    """The NAME team's 8.7.1 met declarations for this met version, filled in for this run.
+def _filled_declarations(version, met_folder, settings):
+    """The NAME team's 8.7.1 demo declarations of one met version, placeholders filled in."""
+    path = DEMO_UTILITIES / "MetDeclarations" / version.declaration_file
+    text = (
+        path.read_text()
+        .replace("%MetRestoreScript%", settings.met_restore_script)
+        .replace("%MetDir%", met_folder)
+        .replace("%TopogDir%", settings.topography_folder)
+    )
+    if "%" in text:
+        raise ValueError(f"Unfilled placeholder left in {path.name}")
+    return text
 
-    The demo file has placeholders %MetRestoreScript%, %MetDir% and %TopogDir%. The minimum
+
+def _declaration_blocks(text):
+    """Split declarations into (comment lines, {block title: (column line, rows)}), in order.
+
+    Blocks are separated by blank lines; a block is a title line ending in ":" (e.g. "Flow Order:
+    Update"), a column line, then rows.
+    """
+    comments, blocks = [], {}
+    for chunk in text.strip().split("\n\n"):
+        lines = [line for line in chunk.splitlines() if line.strip()]
+        if not lines:
+            continue
+        if all(line.startswith("!") for line in lines):
+            comments += lines
+            continue
+        title = lines[0].strip()
+        if not title.endswith(":") and not title.startswith("Flow Order:"):
+            raise ValueError(f"Unexpected met declaration block {title!r}")
+        blocks[title] = (lines[1], lines[2:])
+    return comments, blocks
+
+
+def _columns(line):
+    return [cell.strip() for cell in line.split(",")]
+
+
+def _keep_partitions(text, partitions):
+    """Declarations without the rows (met and flow instances, flow orders) of other partitions."""
+    kept = []
+    for line in text.splitlines():
+        tags = {int(n) for n in PARTITION.findall(line)}
+        if tags and not tags <= set(partitions):
+            continue
+        kept.append(line)
+    return "\n".join(kept) + "\n"
+
+
+def nest_declarations(inner, outer):
+    """Declarations that use ``inner`` met (e.g. UKV) where it covers a particle, else ``outer``.
+
+    Every block of the two declarations is merged row by row, the inner rows first: NAME takes
+    the first flow in each "Flow Order" that covers a point (NAME documentation A01: nested met;
+    the NAME team's demo ``Use_UM1p5km_Mk4_L57PT_UMG_Mk11_L59PT2.txt`` is built the same way,
+    with one global partition). "Flow Attributes" is the same in both and kept once.
+
+    Raises:
+        ValueError if the two have different blocks or columns, or a name is used in both.
+    """
+    inner_comments, inner_blocks = _declaration_blocks(inner)
+    outer_comments, outer_blocks = _declaration_blocks(outer)
+    if list(inner_blocks) != list(outer_blocks):
+        raise ValueError("The met declarations have different blocks")
+    out = [*inner_comments, *outer_comments, ""]
+    for title, (columns, outer_rows) in outer_blocks.items():
+        inner_columns, inner_rows = inner_blocks[title]
+        if _columns(inner_columns) != _columns(columns):
+            raise ValueError(f"Different columns in {title!r}")
+        if title == "Flow Attributes:":
+            if [_columns(r) for r in inner_rows] != [_columns(r) for r in outer_rows]:
+                raise ValueError("Different flow attributes")
+            rows = outer_rows
+        else:
+            rows = inner_rows + outer_rows
+            if not title.startswith("Flow Order:"):
+                names = [_columns(r)[0] for r in rows]
+                if len(set(names)) != len(names):
+                    raise ValueError(f"A name is used in both declarations ({title!r})")
+        out += [title, columns, *rows, ""]
+    return "\n".join(out)
+
+
+def met_declarations_block(settings):
+    """The NAME team's 8.7.1 met declarations for this run's met, filled in for this run.
+
+    Global met: the demo file of the met version. With ``settings.nested_met_version`` (UKV,
+    D32): its demo declarations nested inside the global ones (``nest_declarations``). The demo
+    files have placeholders %MetRestoreScript%, %MetDir% and %TopogDir%. The minimum
     boundary-layer depth (first number in each "NWP Met Module Instances" row) is set to
     ``settings.min_bl_depth_m`` (legacy 40 m; demo 100 m), and the maximum (second number) to
     ``settings.max_bl_depth_m`` if given (otherwise the demo's 4,000 m is kept).
     """
     path = DEMO_UTILITIES / "MetDeclarations" / settings.met_version.declaration_file
-    text = path.read_text()
-    text = (
-        text.replace("%MetRestoreScript%", settings.met_restore_script)
-        .replace("%MetDir%", settings.met_folder)
-        .replace("%TopogDir%", settings.topography_folder)
-    )
-    if "%" in text:
-        raise ValueError(f"Unfilled placeholder left in {path.name}")
+    text = _filled_declarations(settings.met_version, settings.met_folder, settings)
+    if settings.global_partitions is not None:
+        text = _keep_partitions(text, settings.global_partitions)
+    if settings.nested_met_version is not None:
+        inner = _filled_declarations(
+            settings.nested_met_version, settings.nested_met_folder, settings
+        )
+        text = nest_declarations(inner, text)
 
     lines = text.splitlines()
     in_met_instances = False
@@ -544,5 +672,6 @@ def name_input_text(plan, settings):
 def write_name_input(path, plan, settings):
     """Write the NAME input file (``name_input_text``) to ``path``; returns the path."""
     path = Path(path)
+    write_met_definition(settings)
     path.write_text(name_input_text(plan, settings))
     return path

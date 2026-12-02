@@ -39,6 +39,18 @@ Exception: Mk7 is archived only 19 days early, so 30-day back-runs for days 29 A
 cannot use one version (shorten them, or switch version during the run). The legacy ACRG scripts
 instead shortened back-runs by hand near changeovers and stopped at Mk10.
 
+## UKV nested in global met (D32 in name-satellite; 2 Dec 2026)
+- UKV Mk4 (`LimitedArea/UM1p5km_Mk4PT/PT1..PT16`): hourly plain files, I and M per time and
+  partition, archived from 1 Jul 2017; ~5.8 GB per day; definitions in stock 8.7.1
+  (`MetDefnUM1p5km_Mk4_L57PTpp.txt`), declarations in the demo (`Use_UM1p5km_Mk4_L57PTpp.txt`).
+- Nest it by listing the UKV flows before the global ones in every Flow Order block; the demo's
+  `Use_UM1p5km_Mk4_L57PT_UMG_Mk11_L59PT2.txt` does this with one global partition (PT2, about
+  45°W-45°E, 25-80°N).
+- **Stock 8.7.1 allows at most 20 NWP met definitions**, so UKV (16) + full global (14) fails. Keep
+  only the global partitions the dispersion domain overlaps (a EUROPE domain: 2, 5, 6, 9 = 20 in
+  all), with a definition file reduced to them (the group's legacy build had one,
+  `MetDefnUMG_Mk11_L59PT2569pp`, and raised the limit to 32).
+
 ## Restoring met
 - NAME's on-demand restore (the `MetRestore_JASMIN.sh` script named in the declarations) unzips
   gzipped versions into the met folder and links plain ones.

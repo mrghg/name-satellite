@@ -59,6 +59,8 @@ class MetVersion:
     definition_file: str  # in NAME's Resources/Defns
     declaration_file: str  # in the demo CommonUtilities/MetDeclarations
     archive_folder: str  # under met_archive
+    # The archive keeps each partition in its own folder (``PT<n>/``): the UKV archive.
+    partition_folders: bool = False
 
 
 MET_VERSIONS = (
@@ -84,6 +86,167 @@ MET_VERSIONS = (
                "MetDefnUMG_Mk12_L59PTpp.txt",
                "Use_UMG_Mk12_L59PTpp.txt", "Global/UMG_Mk12PT"),
 )  # fmt: skip
+
+
+# UKV (UM 1.5 km over the UK and Ireland), nested inside the global met (D32): the NAME team's
+# 8.7.1 declaration and definition for UKV alone (demo Notes.txt: Mk4 from 1 Jul 2017). The archive
+# (LimitedArea/UM1p5km_Mk4PT/PT1..PT16, hourly, plain files) was complete from 1 Jul 2017 to
+# 24 Nov 2026 when listed on 2 Dec 2026. Mk4 is the only version used: the group's legacy site
+# runs used it from 11 Jul 2017 (NAME_scripts BackRuns_OneSite_ByDay.scr).
+UKV_VERSIONS = (
+    MetVersion("UM1p5km_Mk4PT", "2017-07-11", None, "2017-07-01",
+               "MetDefnUM1p5km_Mk4_L57PTpp.txt",
+               "Use_UM1p5km_Mk4_L57PTpp.txt", "LimitedArea/UM1p5km_Mk4PT",
+               partition_folders=True),
+)  # fmt: skip
+
+
+def ukv_version_for_period(start, end):
+    """The UKV met version for a run needing met from ``start`` to ``end`` (D32).
+
+    Raises:
+        ValueError if no UKV version is archived for the whole period.
+    """
+    start = pd.Timestamp(start).normalize()
+    end = pd.Timestamp(end).normalize()
+    for version in UKV_VERSIONS:
+        last = pd.Timestamp(version.last_day) if version.last_day else pd.Timestamp.max
+        if pd.Timestamp(version.archive_first_day) <= start and end <= last:
+            return version
+    raise ValueError(f"No UKV met version covers {start.date()} to {end.date()}")
+
+
+def archive_path(version, name, archive=None):
+    """Where a met file (name from ``required_met_files``) is in the archive (plain name)."""
+    folder = Path(archive if archive is not None else MET_ARCHIVE) / version.archive_folder
+    if version.partition_folders:
+        partition = re.search(r"PT(\d+)\.pp$", name)
+        if partition is None:
+            raise ValueError(f"Can't tell the partition of {name}")
+        folder = folder / f"PT{partition.group(1)}"
+    return folder / name
+
+
+# Stock NAME 8.7.1 accepts at most this many NWP met definitions in one run (it stops with "too
+# many NWP Met Definitions"; seen 2 Dec 2026 with UKV's 16 and global Mk11's 14). UKV runs
+# therefore keep only the global partitions their dispersion domain needs (D32).
+MAX_MET_DEFINITIONS = 20
+
+PARTITION = re.compile(r"PT(\d+)")
+
+
+def _definition_sections(lines):
+    """{section title: (index of its column line, [indices of its rows])} of a definition file."""
+    sections, i = {}, 0
+    while i < len(lines):
+        if lines[i].rstrip().endswith(":") and not lines[i].startswith("!"):
+            title, columns, rows = lines[i].strip(), i + 1, []
+            i += 2
+            while i < len(lines) and lines[i].strip():
+                rows.append(i)
+                i += 1
+            sections[title] = (columns, rows)
+        i += 1
+    return sections
+
+
+def _cells(line):
+    return [cell.strip() for cell in line.split(",")]
+
+
+def partition_extents(definition_path):
+    """Longitude and latitude extent of every partition of a global met definition (degrees).
+
+    From each partition's "Whole" domain (grid-index units) and the horizontal coordinate system
+    (origin and unit, degrees). Returns a DataFrame: ``partition``, ``lon_min``, ``lon_max``
+    (0-360; lon_min > lon_max means the partition crosses 0°; NaN = all longitudes),
+    ``lat_min``, ``lat_max``.
+    """
+    lines = Path(definition_path).read_text().splitlines()
+    sections = _definition_sections(lines)
+    coords_columns, coords_rows = sections["Horizontal Coordinate Systems:"]
+    header = _cells(lines[coords_columns])
+    systems = {}
+    for i in coords_rows:
+        row = dict(zip(header, _cells(lines[i]), strict=False))
+        systems[row["Name"]] = row
+    domain_columns, domain_rows = sections["Domains:"]
+    header = _cells(lines[domain_columns])
+    extents = []
+    for i in domain_rows:
+        row = dict(zip(header, _cells(lines[i]), strict=False))
+        if not row["Name"].endswith(" Whole"):
+            continue
+        system = systems[row["H-Coord"]]
+        x0, y0 = float(system["x-origin"]), float(system["y-origin"])
+        dx, dy = float(system["x-unit"]), float(system["y-unit"])
+        unbounded = row["X Unbounded?"].lower() == "yes"
+        extents.append({
+            "partition": int(PARTITION.search(row["Name"]).group(1)),
+            "lon_min": float("nan") if unbounded else (x0 + float(row["X Min"]) * dx) % 360,
+            "lon_max": float("nan") if unbounded else (x0 + float(row["X Max"]) * dx) % 360,
+            "lat_min": y0 + float(row["Y Min"]) * dy,
+            "lat_max": y0 + float(row["Y Max"]) * dy,
+        })  # fmt: skip
+    return pd.DataFrame(extents)
+
+
+def _lon_intervals(lon_min, lon_max):
+    """[(a, b), ...] covering lon_min..lon_max (0-360) without crossing 0°."""
+    if lon_min <= lon_max:
+        return [(lon_min, lon_max)]
+    return [(lon_min, 360.0), (0.0, lon_max)]
+
+
+def partitions_for_domain(definition_path, domain):
+    """The partitions of a global met definition that a dispersion domain overlaps, sorted.
+
+    domain: ``name_input.DispersionDomain`` (degrees east -180..180, north). Partitions tile the
+    globe, so these together cover the domain.
+    """
+    wanted = _lon_intervals(domain.x_min % 360, domain.x_max % 360)
+    chosen = []
+    for row in partition_extents(definition_path).itertuples():
+        if row.lat_max <= domain.y_min or row.lat_min >= domain.y_max:
+            continue
+        if pd.isna(row.lon_min):
+            chosen.append(row.partition)
+            continue
+        have = _lon_intervals(row.lon_min, row.lon_max)
+        if any(a < d and c < b for a, b in wanted for c, d in have):
+            chosen.append(row.partition)
+    return sorted(chosen)
+
+
+def reduced_definition_text(definition_path, partitions):
+    """A met definition file keeping only ``partitions`` (D32; written beside a run's input on
+    scratch, never in the repository: it is derived from NAME's own file).
+
+    Every row whose name carries a partition number (``...PT<n>...``: met definitions, their
+    domains and grids) is kept only for those partitions; everything else is kept as it is.
+
+    Raises:
+        ValueError if a partition asked for is not in the file.
+    """
+    lines = Path(definition_path).read_text().splitlines()
+    drop, found = set(), set()
+    for _, rows in _definition_sections(lines).values():
+        for i in rows:
+            tag = PARTITION.search(_cells(lines[i])[0])
+            if tag:
+                found.add(int(tag.group(1)))
+                if int(tag.group(1)) not in partitions:
+                    drop.add(i)
+    if not set(partitions) <= found:
+        raise ValueError(f"Partitions {sorted(set(partitions) - found)} not in {definition_path}")
+    kept = [line for i, line in enumerate(lines) if i not in drop]
+    return "\n".join(kept) + "\n"
+
+
+def reduced_definition_name(version, partitions):
+    """e.g. ``MetDefnUMG_Mk11_L59PT2569pp.txt`` (the naming of the group's legacy file)."""
+    tag = "".join(str(p) for p in partitions)
+    return version.definition_file.replace("PTpp", f"PT{tag}pp")
 
 
 def met_version_for_period(start, end):
@@ -191,12 +354,12 @@ def required_met_files(version, start, end, name_dir=NAME_DIR):
 
 def missing_met_files(version, file_names, archive=MET_ARCHIVE):
     """File names (from ``required_met_files``) found in the archive neither plain nor gzipped."""
-    folder = Path(archive) / version.archive_folder
-    return [
-        name
-        for name in file_names
-        if not (folder / name).exists() and not (folder / f"{name}.gz").exists()
-    ]
+    missing = []
+    for name in file_names:
+        plain = archive_path(version, name, archive)
+        if not plain.exists() and not plain.with_name(f"{name}.gz").exists():
+            missing.append(name)
+    return missing
 
 
 def _gzip_uncompressed_size(path):
@@ -237,18 +400,17 @@ def restore_met_files(version, file_names, met_folder, archive=MET_ARCHIVE):
 
     folder = Path(met_folder)
     folder.mkdir(parents=True, exist_ok=True)
-    source_folder = Path(archive) / version.archive_folder
     counts = {"restored": 0, "linked": 0, "already_present": 0}
     for name in file_names:
         target = folder / name
-        plain = source_folder / name
-        zipped = source_folder / f"{name}.gz"
+        plain = archive_path(version, name, archive)
+        zipped = plain.with_name(f"{name}.gz")
         if plain.exists():
             expected = plain.stat().st_size
         elif zipped.exists():
             expected = _gzip_uncompressed_size(zipped)
         else:
-            raise FileNotFoundError(f"{name} is not in {source_folder}")
+            raise FileNotFoundError(f"{name} is not in {plain.parent}")
 
         if target.exists():
             if target.stat().st_size % 2**32 != expected % 2**32:

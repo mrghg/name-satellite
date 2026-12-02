@@ -195,6 +195,10 @@ import `future`, and the legacy validation tests keep passing.
   legacy-layout files for XCH4, XCO2 and XCO. Column starts at the instrument (D31).
 - ◐ Releases over the whole clock hour (D31, amended 2 Dec 2026): written and tested; the Weybourne
   May 2025 files above still have 1-min releases and need rerunning.
+- ◐ UKV nested in global met (D32, `prepare --ukv`): written and tested (stock NAME, global
+  partitions 2, 5, 6, 9). First attempt (12 May 2025) stopped at NAME's limit of 20 met
+  definitions, which led to D32. Next: one Weybourne day global vs UKV (cost, surface pressure,
+  footprints), then rerun the month.
 - ☐ The other nine sites and months; Mk12 (2026) once its memory is measured (see above).
 - ☐ The D23 (sounding-keyed) layout for EM27, when the inversion reads it.
 

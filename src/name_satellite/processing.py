@@ -144,7 +144,8 @@ def read_day(day_folder, allow_test=False):
     particles, z_units = read_name_fate_file(output / "Particles_C1.txt")
     if z_units != "m agl":
         raise ValueError(f"Fate heights are in {z_units}; expected m agl (D24)")
-    settings = run_settings(site, day_folder, day, info["threads"], info["test"])
+    settings = run_settings(site, day_folder, day, info["threads"], info["test"],
+                            info.get("ukv", False))  # fmt: skip
     # X20 repeats are one particle time step apart, and a step is never longer than the sync time.
     particles = drop_repeated_fate_records(particles, max_gap_seconds=60.0 * settings.sync_minutes)
     met = read_release_met(output, release_met_soundings(plan))

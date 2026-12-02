@@ -126,8 +126,21 @@ from name_satellite import em27
 from name_satellite.domains import SITES
 from name_satellite.l2_files import L2FileMissing, download_l2
 from name_satellite.lotus import REPO, write_job_script, write_met_restore_job
-from name_satellite.met import PATCHED_NAME_DIR, met_version_for_period
-from name_satellite.name_input import RunSettings, run_timing, write_name_input
+from name_satellite.met import (
+    MAX_MET_DEFINITIONS,
+    NAME_DIR,
+    PATCHED_NAME_DIR,
+    met_version_for_period,
+    partitions_for_domain,
+    read_met_file_patterns,
+    ukv_version_for_period,
+)
+from name_satellite.name_input import (
+    RunSettings,
+    run_timing,
+    write_met_definition,
+    write_name_input,
+)
 from name_satellite.observations import (
     bad_pressure_mask,
     latlon_mask,
@@ -218,19 +231,42 @@ def select_soundings(table, site):
     return select(table, latlon_mask(table, site.lat_bounds, site.lon_bounds))
 
 
-def run_settings(site, run_folder, day, threads, test):
+def run_settings(site, run_folder, day, threads, test, ukv=False):
     """NAME settings for one day's run (legacy defaults apart from the deviations adopted).
 
     The met version must cover from 31 days before ``day`` to the day after (30-day travel plus
     margin); output goes to ``run_folder/output``, met to ``MET_ROOT/<met version>``. With
-    ``test`` the particles travel 1 hour only. ``processing.read_day`` calls this again to
-    record the settings in the footprint file, so it must stay deterministic.
+    ``test`` the particles travel 1 hour only. With ``ukv`` (D32), UKV met (``MET_ROOT/<UKV
+    version>``) is used where it covers a particle, nested inside the global met; only for sites
+    in the EUROPE domain. ``processing.read_day`` calls this again to record the settings in the
+    footprint file, so it must stay deterministic.
 
     Raises:
-        ValueError (``met.met_version_for_period``) if no single met version is archived for
-        that period (D25: only days 29 Apr - 11 May 2013).
+        ValueError (``met.met_version_for_period``, ``met.ukv_version_for_period``) if no single
+        met version is archived for that period (D25: only days 29 Apr - 11 May 2013), or UKV
+        is asked for outside the EUROPE domain.
     """
-    met_version = met_version_for_period(day - pd.Timedelta(days=31), day + pd.Timedelta(days=1))
+    first, last = day - pd.Timedelta(days=31), day + pd.Timedelta(days=1)
+    met_version = met_version_for_period(first, last)
+    nested = {}
+    if ukv:
+        if site.domain.name != "EUROPE":
+            raise ValueError(
+                f"UKV met is only set up for the EUROPE domain, not {site.domain.name}"
+            )
+        ukv_version = ukv_version_for_period(first, last)
+        # Stock NAME takes at most MAX_MET_DEFINITIONS: keep the global partitions the domain
+        # needs (EUROPE: 2, 5, 6, 9, as the group's legacy UKV runs).
+        defns = NAME_DIR / "Resources" / "Defns"
+        partitions = tuple(partitions_for_domain(defns / met_version.definition_file,
+                                                 site.domain.dispersion))  # fmt: skip
+        n_ukv = len(read_met_file_patterns(defns / ukv_version.definition_file))
+        if n_ukv + len(partitions) > MAX_MET_DEFINITIONS:
+            raise ValueError(f"{n_ukv} UKV + {len(partitions)} global met definitions is more "
+                             f"than NAME's {MAX_MET_DEFINITIONS}")  # fmt: skip
+        nested = {"nested_met_version": ukv_version,
+                  "nested_met_folder": str(MET_ROOT / ukv_version.name),
+                  "global_partitions": partitions}  # fmt: skip
     settings = RunSettings(
         run_name=run_folder.name,
         output_folder=str(run_folder / "output"),
@@ -239,6 +275,7 @@ def run_settings(site, run_folder, day, threads, test):
         met_version=met_version,
         met_folder=str(MET_ROOT / met_version.name),
         threads=threads,
+        **nested,
     )
     if test:
         settings = dataclasses.replace(settings, max_age_hours=1)
@@ -276,7 +313,7 @@ def grouped_release_plan(
     return plan, members
 
 
-def prepare_day(product, site, day, month_folder, threads=THREADS, test=False):
+def prepare_day(product, site, day, month_folder, threads=THREADS, test=False, ukv=False):
     """Prepare one day: observation file, surface-pressure run and the main job.
 
     Writes the day folder ``month_folder/YYYYMMDD`` (see the module docstring), but only if the
@@ -291,6 +328,7 @@ def prepare_day(product, site, day, month_folder, threads=THREADS, test=False):
         month_folder: the month's run folder (exists).
         threads: OpenMP threads (= CPUs) of the main run.
         test: 1-hour travel and the debug queue.
+        ukv: nest UKV met inside the global met (D32; EUROPE domain only).
 
     Returns:
         A summary dict (one row of summary.csv).
@@ -319,7 +357,7 @@ def prepare_day(product, site, day, month_folder, threads=THREADS, test=False):
     (run_folder / "output").mkdir(parents=True)
     write_obs_file(table, run_folder / f"obs_{site.name}_{day:%Y%m%d}.nc")
     info = {"product": product, "site": site.name, "day": f"{day:%Y-%m-%d}", "threads": threads,
-            "test": test, "prepared_with": code_version()}  # fmt: skip
+            "test": test, "ukv": ukv, "prepared_with": code_version()}  # fmt: skip
     (run_folder / "day.json").write_text(json.dumps(info, indent=2) + "\n")
 
     # Provisional plans from the retrieval's own levels: times and positions are final (only the
@@ -335,7 +373,7 @@ def prepare_day(product, site, day, month_folder, threads=THREADS, test=False):
     plan, members = grouped_release_plan(obs, site, n_levels,
                                          particle_rates=PARTICLE_RATES[product],
                                          release_seconds=seconds)  # fmt: skip
-    settings = run_settings(site, run_folder, day, threads, test)
+    settings = run_settings(site, run_folder, day, threads, test, ukv)
     qos = "debug" if test else "standard"
 
     # The met-only run: model surface pressure at each sounding.
@@ -344,9 +382,15 @@ def prepare_day(product, site, day, month_folder, threads=THREADS, test=False):
     soundings = release_met_soundings(sounding_plan)
     soundings.to_csv(folder / "soundings.csv", index=False)
     sp_settings = surface_pressure_settings(settings, folder / "output")
+    write_met_definition(sp_settings)  # reduced global definition for UKV runs (D32)
     (folder / "input.txt").write_text(surface_pressure_input_text(soundings, sp_settings))
+    # UKV (D32) reads hourly 1.5 km met: more memory and time until measured (provisional).
+    if ukv:
+        sp_time, sp_memory, main_memory = "02:00:00", "32G", "96G"
+    else:
+        sp_time, sp_memory, main_memory = "00:30:00", "8G", "32G"
     write_job_script(folder / "job.sbatch", folder, folder / "input.txt", threads=1, qos=qos,
-                     time="00:30:00", memory="8G",
+                     time=sp_time, memory=sp_memory,
                      job_name=f"{site.name}_{day:%Y%m%d}_ps")  # fmt: skip
 
     # The main job: write the NAME input from the surface pressure, then run NAME.
@@ -357,7 +401,7 @@ def prepare_day(product, site, day, month_folder, threads=THREADS, test=False):
     )
     qos, time = ("debug", "00:30:00") if test else ("high", "12:00:00")
     write_job_script(run_folder / "job.sbatch", run_folder, run_folder / "input.txt",
-                     threads=threads, qos=qos, time=time, memory="32G",
+                     threads=threads, qos=qos, time=time, memory=main_memory,
                      job_name=f"{site.name}_{day:%Y%m%d}", before_name=write_main,
                      name_dir=PATCHED_NAME_DIR)  # fmt: skip
     timing = run_timing(plan, settings)  # unaffected by the pressures
@@ -430,7 +474,8 @@ def write_main_input(run_folder):
                                          particle_rates=rates, release_seconds=seconds)  # fmt: skip
     members.to_csv(run_folder / "release_groups.csv", index=False)
     plan.to_csv(run_folder / "release_plan.csv", index=False)
-    settings = run_settings(site, run_folder, day, info["threads"], info["test"])
+    settings = run_settings(site, run_folder, day, info["threads"], info["test"],
+                            info.get("ukv", False))  # fmt: skip
     write_name_input(run_folder / "input.txt", plan, settings)
     print(f"{run_folder}: {len(surface)} soundings in {members['release_group'].nunique()} release "
           f"groups, {len(plan)} releases; model/retrieval surface pressure "
@@ -438,7 +483,9 @@ def write_main_input(run_folder):
     return plan
 
 
-def prepare_month(product, site_name, month, work, threads=THREADS, test=False, days=None):
+def prepare_month(
+    product, site_name, month, work, threads=THREADS, test=False, days=None, ukv=False
+):
     """Prepare every day of ``month`` ("YYYY-MM"), or only ``days`` (dates in the month).
 
     Creates ``work/<site>_<product>_<YYYYMM>/`` with the day folders, ``summary.csv``,
@@ -451,6 +498,8 @@ def prepare_month(product, site_name, month, work, threads=THREADS, test=False, 
         work: parent folder for the month folder (scratch).
         threads, test: as ``prepare_day``.
         days: optional list of dates in the month.
+        ukv: nest UKV met inside the global met (D32): month folder name ends in ``_UKV``, and
+            a second restore job (``restore_met_ukv.sbatch``) restores the UKV met.
 
     Returns:
         The summary table (DataFrame, as summary.csv).
@@ -462,6 +511,8 @@ def prepare_month(product, site_name, month, work, threads=THREADS, test=False, 
     site = SITES[site_name]
     month = pd.Period(month, freq="M")
     month_folder = Path(work) / f"{site.name}_{product.replace(' ', '_')}_{month:%Y%m}"
+    if ukv:
+        month_folder = month_folder.with_name(month_folder.name + "_UKV")
     if month_folder.exists():
         raise SystemExit(f"{month_folder} already exists; choose a new folder")
     month_folder.mkdir(parents=True)
@@ -472,7 +523,7 @@ def prepare_month(product, site_name, month, work, threads=THREADS, test=False, 
         if not chosen.isin(all_days).all():
             raise ValueError(f"Days {list(days)} are not all in {month}")
         all_days = chosen
-    rows = [prepare_day(product, site, day, month_folder, threads, test) for day in all_days]
+    rows = [prepare_day(product, site, day, month_folder, threads, test, ukv) for day in all_days]
     summary = pd.DataFrame(rows)
     summary.to_csv(month_folder / "summary.csv", index=False)
     prepared = summary[summary["status"] == "prepared"]
@@ -501,6 +552,22 @@ def prepare_month(product, site_name, month, work, threads=THREADS, test=False, 
         "restore=$(sbatch --parsable restore_met.sbatch)",
         'echo "met restore: job $restore"',
     ]
+    if ukv:
+        # The UKV met of the same period, in its own folder; the runs wait for both restores.
+        ukv_version = ukv_version_for_period(prepared["met_start"].min(), prepared["met_end"].max())
+        write_met_restore_job(
+            month_folder / "restore_met_ukv.sbatch",
+            month_folder,
+            ukv_version.name,
+            prepared["met_start"].min(),
+            prepared["met_end"].max(),
+            MET_ROOT / ukv_version.name,
+        )
+        lines += [
+            "restore_ukv=$(sbatch --parsable restore_met_ukv.sbatch)",
+            'echo "UKV met restore: job $restore_ukv"',
+            "restore=$restore:$restore_ukv",
+        ]
     for day in prepared["day"]:
         folder = pd.Timestamp(day).strftime("%Y%m%d")
         lines += [
@@ -522,4 +589,5 @@ if __name__ == "__main__":
     else:
         days = [a.removeprefix("--days=") for a in sys.argv[1:] if a.startswith("--days=")]
         prepare_month(*args[:4], test="--test" in sys.argv[1:],
-                      days=days[0].split(",") if days else None)  # fmt: skip
+                      days=days[0].split(",") if days else None,
+                      ukv="--ukv" in sys.argv[1:])  # fmt: skip
