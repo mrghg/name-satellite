@@ -415,6 +415,21 @@ def to_legacy_obs(table):
     return obs
 
 
+# Variables written to our observation file only when the sounding table has them (``to_obs``):
+# the other species of ground-based column instruments (``em27``) and how many measurements an
+# hourly sounding averages. Name -> units.
+OPTIONAL_VARIABLES = {
+    "xco2": "1e-6",
+    "xco2_uncertainty": "1e-6",
+    "xco2_averaging_kernel": "1",
+    "co2_profile_apriori": "1e-6",
+    "xco": "1e-9",
+    "xco_uncertainty": "1e-9",
+    "xco_averaging_kernel": "1",
+    "co_profile_apriori": "1e-9",
+    "n_measurements": "1",
+}
+
 _UNITS = {
     "xch4": "1e-9",
     "xch4_uncertainty": "1e-9",
@@ -465,6 +480,11 @@ def to_obs(table):
     for name in ("dlat", "dlon", "n_soundings"):
         if name in table:
             data[name] = (dims, table[name].values)
+    # Other species and measurement counts (ground-based columns, ``em27``), when present.
+    for name in OPTIONAL_VARIABLES:
+        if name in table:
+            data[name] = ((dims, "lev") if "level" in table[name].dims else dims,
+                          table[name].values)  # fmt: skip
     exposures = [value.split(",") for value in table["exposure_id"].values]
     width = max(len(i) for i in exposures)
     padded = np.array([i + ["nan"] * (width - len(i)) for i in exposures], dtype="S")
@@ -477,6 +497,9 @@ def to_obs(table):
     obs = xr.Dataset(data, coords=coords, attrs=dict(table.attrs))
     for name, legacy_name in LEGACY_OBS_NAMES.items():
         obs[legacy_name].attrs["units"] = _UNITS[name]
+    for name, units in OPTIONAL_VARIABLES.items():
+        if name in obs:
+            obs[name].attrs["units"] = units
     for name in ("dlat", "dlon"):
         if name in obs:
             obs[name].attrs["units"] = "degrees"

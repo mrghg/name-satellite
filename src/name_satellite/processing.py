@@ -337,12 +337,16 @@ def _mean_age(age_sum, fraction):
         return np.where(fraction > 0, age_sum / fraction, 0.0)
 
 
-def process_day(day_folder, allow_test=False):
+def process_day(day_folder, allow_test=False, kernel_variable="xch4_averaging_kernel"):
     """Column footprints, boundary histograms and met for every sounding of one day.
 
     Args:
         day_folder: one day's run folder (see the module docstring).
         allow_test: accept a ``--test`` run (``read_day``).
+        kernel_variable: the observation file's averaging kernel that forms the column weights.
+            Default XCH4 (the satellite products); a ground-based EM27 day also has
+            ``xco2_averaging_kernel`` and ``xco_averaging_kernel`` (D31), each giving that
+            species' column footprints from the same NAME run.
 
     Returns:
         xarray.Dataset in the layout of ``docs/footprint-file-spec.md``, values in float64
@@ -407,7 +411,7 @@ def process_day(day_folder, allow_test=False):
 
     # --- 6c: columns, one per sounding. -------------------------------------------------
     pressure_weights = obs["pressure_weights"].values[:, :n_levels].astype(float)
-    kernel = obs["xch4_averaging_kernel"].values[:, :n_levels].astype(float)
+    kernel = obs[kernel_variable].values[:, :n_levels].astype(float)
     weights = pressure_weights * kernel  # (sounding, level)
     if not np.isfinite(weights).all():
         raise ValueError("Missing pressure weights or averaging kernels in the modelled levels")
@@ -498,6 +502,7 @@ def process_day(day_folder, allow_test=False):
         },
         attrs={
             "product": product,
+            "averaging_kernel": kernel_variable,
             "site": day["site"].name,
             "domain": domain.name,
             "l2_files": obs.attrs.get("source_file", ""),

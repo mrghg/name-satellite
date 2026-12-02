@@ -186,6 +186,16 @@ import `future`, and the legacy validation tests keep passing.
 - ☐ Output options to scope: footprints for upper layers (mass conservation), time-resolved
   footprints.
 
+## Ground-based EM27/SUN columns (D31)
+- ☑ Reader (`em27.py`): hourly soundings for XCH4, XCO2, XCO on the 20-level layout; EM27 sites
+  in the EUROPE domain (`domains.py`); `prepare` reads EM27 days; per-species processing; legacy
+  layout files (`legacy_output.py`).
+- ☑ Test: Weybourne, May 2025 (Mk11 met; 22 days, 138 hourly soundings; campaign
+  `EM27-WEY_202505_test-2026-12-01`): every run completed (2.3-5.4 h on 4 threads, at most 16.1 GB),
+  legacy-layout files for XCH4, XCO2 and XCO. Column starts at the instrument (D31).
+- ☐ The other nine sites and months; Mk12 (2026) once its memory is measured (see above).
+- ☐ The D23 (sounding-keyed) layout for EM27, when the inversion reads it.
+
 ## Run catalogue (D30)
 - ☑ `campaign.yaml` per campaign folder, generated index (`docs/run-catalogue.yaml`, `docs/runs.md`),
   GLIDE and future-method campaigns back-filled (code versions before 1 Dec 2026 approximate).

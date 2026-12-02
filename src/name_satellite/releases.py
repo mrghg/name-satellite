@@ -84,6 +84,45 @@ def scale_to_model_surface(pressure_levels_hpa, model_surface_pressure_hpa):
     return p * (model_surface_pressure_hpa / p[0])
 
 
+# Scale height used only to report heights from pressure ratios (km; R T / g at about 273 K).
+SCALE_HEIGHT_KM = 8.0
+
+
+def release_surface_hpa(retrieval_hpa, model_hpa, ground_based):
+    """Pressure (hPa) the lowest release layer starts at, per sounding (D19; D31).
+
+    Satellite soundings (``ground_based`` False): the model's surface pressure (D19): the
+    retrieval's column starts at the Earth's surface, so it starts at the model ground.
+
+    Ground-based instruments: the column starts at the instrument, whose pressure is measured
+    (level 0). It is used as it is when the instrument is above the model ground (measured
+    pressure lower than the model's surface pressure), so the air between the model ground and
+    the instrument is left out; when the instrument is below the model ground (smoothed model
+    terrain higher than a valley site) the layers start at the model ground, as D19, since NAME
+    cannot release below it. That is min(retrieval, model).
+
+    Args:
+        retrieval_hpa, model_hpa: level-0 and model surface pressures (hPa), arrays.
+        ground_based: as ``domains.Site.ground_based``.
+
+    Returns:
+        Array (hPa). Each sounding's levels are then scaled to start there
+        (``scale_to_model_surface``), keeping each layer's fraction of the column.
+    """
+    retrieval_hpa = np.asarray(retrieval_hpa, dtype=float)
+    model_hpa = np.asarray(model_hpa, dtype=float)
+    if ground_based:
+        return np.minimum(retrieval_hpa, model_hpa)
+    return model_hpa
+
+
+def height_above_model_ground_m(retrieval_hpa, model_hpa):
+    """Approximate height (m) of the retrieval's level 0 above the model ground, from the
+    pressure ratio with SCALE_HEIGHT_KM (negative: below it). For reports only."""
+    ratio = np.asarray(model_hpa, dtype=float) / np.asarray(retrieval_hpa, dtype=float)
+    return 1000.0 * SCALE_HEIGHT_KM * np.log(ratio)
+
+
 def layer_boundaries_hpa(pressure_levels_hpa, surface_pressure_hpa=None):
     """Pressure boundaries (hPa) of the release layers for ONE sounding.
 
@@ -140,7 +179,9 @@ def release_layers_pa(pressure_levels_hpa, surface_pressure_hpa=None):
 # (20 km agl top): 16 for the University of Leicester GOSAT-1 v10.0 and GOSAT-2 v2.0 retrievals
 # (layer 16's top, about 65 hPa, is ~1 km below the domain top over Brazil). Levels above use the
 # retrieval's prior in the inversion (Ganesan et al. 2017). The legacy runs released 17 (X10).
-MODELLED_LEVELS = {"GOSAT-1 v10.0": 16, "GOSAT-2 v2.0": 16}
+# EM27/SUN (``em27``, D31): its 20 levels are made so that levels 0-15 run from the surface to
+# 100 hPa (layer top ~70 hPa, ~18 km above the UK sites).
+MODELLED_LEVELS = {"GOSAT-1 v10.0": 16, "GOSAT-2 v2.0": 16, "EM27 PROFFAST v2.4": 16}
 # Safety net for other retrievals: the modelled levels must carry at least this much of each
 # sounding's column weight (pressure weight x averaging kernel). Jan 2013 GOSAT-1 v10: min 0.884,
 # median 0.929; GOSAT-2 1 Jan 2020: min 0.887.
@@ -194,6 +235,9 @@ def check_modelled_levels(obs, scaled_levels_hpa, domain_top_hpa, n_levels,
 PARTICLE_RATES = {
     "GOSAT-1 v10.0": (30,) * 13 + (10, 3, 3),
     "GOSAT-2 v2.0": (30,) * 13 + (10, 3, 3),
+    # EM27 (D31): its 16 layers carry nearly equal shares of the column (~6% each, up to 100 hPa),
+    # unlike GOSAT's thin upper levels, so all release 30/s.
+    "EM27 PROFFAST v2.4": (30,) * 16,
 }
 
 

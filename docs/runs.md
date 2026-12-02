@@ -28,3 +28,11 @@ Satellite footprints with the experimental future method (docs/future/)
 | `profiling-2026-11-26` | 2026-11-26 | complete | Run-cost profiling on January 2013: split runs, threads, contention, multi-day, global grid only | `77fb651` | on-scratch |
 | `GOSAT-BRAZIL_GOSAT-1_v10.0_201308_test-2026-11-27` | 2026-11-27 | complete | GOSAT-BRAZIL, 14 and 15 Aug 2013: first part of each day on Mk7 met | `77fb651` | on-scratch |
 | `species-layout-test-2026-11-27` | 2026-11-27 | complete | One species per sounding vs one species per release: 7 Jan 2013 part 4 (1 h and 10 days) | `77fb651` | on-scratch |
+
+## name-em27
+
+Column footprints for the UK EM27/SUN ground-based network (D31, docs/workflow.md)
+
+| Campaign | Prepared | Status | What | Code | Raw runs |
+|---|---|---|---|---|---|
+| `EM27-WEY_202505_test-2026-12-01` | 2026-12-01 | complete | EM27/SUN Weybourne, May 2025: first test of the EM27 pipeline (hourly XCH4, XCO2, XCO) | `184001d` | on-scratch |

@@ -22,7 +22,9 @@ Each day has TWO NAME runs, because the release layers are scaled to the model's
 ``write_main_input`` (in the main job, once the surface-pressure run has finished):
   6. reads the model surface pressure and checks it against the retrieval's (model / retrieval
      within 0.9-1.1; ``surface_pressure.csv``);
-  7. scales every sounding's levels to its model surface pressure (D19); checks that the
+  7. scales every sounding's levels to start at the model surface pressure (D19; for a
+     ground-based instrument at its own pressure unless it is below the model ground, D31,
+     ``releases.release_surface_hpa``); checks that the
      modelled levels (``releases.MODELLED_LEVELS``, 16 for GOSAT) lie inside the domain and carry
      at least 0.85 of the column weight (D21); groups the soundings that share releases
      (``release_groups``, D20; ``release_groups.csv``) and plans one set of releases per group
@@ -42,12 +44,13 @@ Command line
     uv run python -m name_satellite.prepare "GOSAT-1 v10.0" GOSAT-BRAZIL 2013-01 WORK
     uv run python -m name_satellite.prepare main-input WORK/<month folder>/YYYYMMDD
 
-PRODUCT is a key of ``l2_files.PRODUCTS``, SITE of ``domains.SITES``. The month folder must not
-exist yet. ``--test``: particles travel 1 hour only, debug queue, to check a set-up quickly
-(lesson of X20); ``processing`` refuses such runs. ``--days=2013-01-01,2013-01-02``: prepare only
-these days of the month. ``main-input`` is what each day's main job runs; it can be run by hand
-once the surface-pressure run has finished (it overwrites the files it writes). Then submit with
-``bash submit.sh`` in the month folder.
+PRODUCT is a key of ``l2_files.PRODUCTS`` (or ``em27.PRODUCT`` for an EM27/SUN site such as
+``EM27-WEY``: hourly soundings from the site's daily files, D31), SITE of ``domains.SITES``. The
+month folder must not exist yet. ``--test``: particles travel 1 hour only, debug queue, to check a
+set-up quickly (lesson of X20); ``processing`` refuses such runs. ``--days=2013-01-01,2013-01-02``:
+prepare only these days of the month. ``main-input`` is what each day's main job runs; it can be run
+by hand once the surface-pressure run has finished (it overwrites the files it writes). Then submit
+with ``bash submit.sh`` in the month folder.
 
 Files (month folder ``WORK/<SITE>_<PRODUCT, spaces as _>_<YYYYMM>/``, e.g.
 ``GOSAT-BRAZIL_GOSAT-1_v10.0_201301/``)
@@ -80,8 +83,10 @@ Written on LOTUS2:
 * By ``write_main_input`` (in the main job), in ``YYYYMMDD/``:
 
   - ``surface_pressure.csv``: one row per sounding: ``sounding_id``, ``retrieval_hpa`` (level 0),
-    ``model_hpa``, ``ratio`` (model / retrieval, applied to every level, D19), ``domain_top_hpa``
-    (model pressure at the 20 km agl domain top, D21);
+    ``model_hpa``, ``ratio`` (model / retrieval), ``domain_top_hpa`` (model pressure at the
+    20 km agl domain top, D21), ``release_surface_hpa`` (where the lowest release layer starts:
+    the model surface pressure, or for a ground-based instrument the smaller of the two, D31)
+    and ``level0_above_model_ground_m`` (approximate, from the pressure ratio);
   - ``release_groups.csv``: one row per sounding: ``sounding_id``, ``release_group`` (the group's
     ID = sounding ID of its earliest member, D20);
   - ``release_plan.csv``: one row per NAME release (source), columns as
@@ -117,6 +122,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from name_satellite import em27
 from name_satellite.domains import SITES
 from name_satellite.l2_files import L2FileMissing, download_l2
 from name_satellite.lotus import REPO, write_job_script, write_met_restore_job
@@ -140,8 +146,11 @@ from name_satellite.releases import (
     PARTICLE_RATES,
     build_release_plan,
     check_modelled_levels,
+    height_above_model_ground_m,
+    release_surface_hpa,
     scale_to_model_surface,
 )
+from name_satellite.run_catalogue import code_version
 from name_satellite.surface_pressure import (
     read_surface_pressure,
     surface_pressure_input_text,
@@ -158,8 +167,31 @@ SCRATCH = Path(
     )
 )
 L2_CACHE = SCRATCH / "l2_cache"
+EM27_CACHE = SCRATCH / "em27_cache"
 MET_ROOT = Path(os.environ.get("NAME_SATELLITE_MET", SCRATCH / "met"))
 THREADS = 4  # about 80% efficient (benchmark, dev/notes/name-behaviour.md)
+
+
+def read_day_table(product, site, day):
+    """One day's sounding table (``observations.read_l2`` layout), or None if there is no file.
+
+    Satellite products: the day's L2 file, downloaded to ``L2_CACHE``. Ground-based EM27/SUN
+    (``em27.PRODUCT``, sites with ``em27_code``): the site's hourly soundings (``em27.day_table``,
+    files copied to ``EM27_CACHE``).
+
+    Raises:
+        ValueError if an EM27 product is asked for a satellite site or the reverse.
+    """
+    if product == em27.PRODUCT:
+        if site.em27_code is None:
+            raise ValueError(f"{site.name} is not an EM27 site")
+        return em27.day_table(site.em27_code, day, EM27_CACHE)
+    if site.em27_code is not None:
+        raise ValueError(f"{site.name} is an EM27 site: use the product {em27.PRODUCT!r}")
+    try:
+        return read_l2(download_l2(product, day, L2_CACHE))
+    except L2FileMissing:
+        return None
 
 
 def select_soundings(table, site):
@@ -264,12 +296,10 @@ def prepare_day(product, site, day, month_folder, threads=THREADS, test=False):
     """
     day = pd.Timestamp(day)
     row = {"day": f"{day:%Y-%m-%d}", "status": "", "l2_soundings": 0, "soundings": 0, "sources": 0}
-    try:
-        l2_path = download_l2(product, day, L2_CACHE)
-    except L2FileMissing:
+    table = read_day_table(product, site, day)
+    if table is None:
         row["status"] = "no L2 file"
         return row
-    table = read_l2(l2_path)
     row["l2_soundings"] = table.sizes["sounding"]
     table = select_soundings(table, site)
     row["soundings"] = table.sizes["sounding"]
@@ -284,7 +314,7 @@ def prepare_day(product, site, day, month_folder, threads=THREADS, test=False):
     (run_folder / "output").mkdir(parents=True)
     write_obs_file(table, run_folder / f"obs_{site.name}_{day:%Y%m%d}.nc")
     info = {"product": product, "site": site.name, "day": f"{day:%Y-%m-%d}", "threads": threads,
-            "test": test}  # fmt: skip
+            "test": test, "prepared_with": code_version()}  # fmt: skip
     (run_folder / "day.json").write_text(json.dumps(info, indent=2) + "\n")
 
     # Provisional plans from the retrieval's own levels: times and positions are final (only the
@@ -357,6 +387,9 @@ def write_main_input(run_folder):
         sounding's column weight (``releases.check_modelled_levels``, D21).
     """
     run_folder = Path(run_folder)
+    # The code that writes the NAME input (D30): it runs when the job starts, not when prepared.
+    version = json.dumps(code_version(), indent=2) + "\n"
+    (run_folder / "code_version.json").write_text(version)
     info = json.loads((run_folder / "day.json").read_text())
     site = SITES[info["site"]]
     day = pd.Timestamp(info["day"])
@@ -368,10 +401,18 @@ def write_main_input(run_folder):
                             dtype={"sounding_id": str})  # fmt: skip
     model = read_surface_pressure(folder / "output", soundings)
     surface = surface_pressure_table(obs, model)
-    surface.to_csv(run_folder / "surface_pressure.csv", index=False)
 
+    # Where each sounding's release layers start: the model ground (D19), or for a ground-based
+    # instrument its own measured pressure unless that is below the model ground (D31).
+    surface["release_surface_hpa"] = release_surface_hpa(
+        surface["retrieval_hpa"], surface["model_hpa"], site.ground_based
+    )
+    surface["level0_above_model_ground_m"] = height_above_model_ground_m(
+        surface["retrieval_hpa"], surface["model_hpa"]
+    )
+    surface.to_csv(run_folder / "surface_pressure.csv", index=False)
     levels = obs["pressure_levels"].values
-    scaled = np.array([scale_to_model_surface(levels[p], surface["model_hpa"].iloc[p])
+    scaled = np.array([scale_to_model_surface(levels[p], surface["release_surface_hpa"].iloc[p])
                        for p in range(len(surface))])  # fmt: skip
     n_levels = MODELLED_LEVELS[info["product"]]
     check_modelled_levels(obs, scaled, surface["domain_top_hpa"].to_numpy(), n_levels)

@@ -4,6 +4,7 @@ root: /gws/ssde/j25b/acrg/mattrigby
 projects:
   glide-reference-runs: NAME reference runs for the GLIDE model comparison (docs/glide-reference-runs.md)
   name-satellite-future: Satellite footprints with the experimental future method (docs/future/)
+  name-em27: Column footprints for the UK EM27/SUN ground-based network (D31, docs/workflow.md)
 campaigns:
 - id: check10-2026-11-16
   project: glide-reference-runs
@@ -106,6 +107,44 @@ campaigns:
   - ../main-2026-11-16/run_record_NAME_main.yaml
   cited_in:
   - docs/glide-reference-runs.md
+- id: EM27-WEY_202505_test-2026-12-01
+  project: name-em27
+  title: 'EM27/SUN Weybourne, May 2025: first test of the EM27 pipeline (hourly XCH4, XCO2, XCO)'
+  purpose: Check the EM27 reader, runs on Mk11 met in the EUROPE domain, and the legacy-layout files before
+    running the other sites and months (D31).
+  status: complete
+  prepared: '2026-12-01'
+  finished: '2026-12-02'
+  code:
+    commit: 184001d
+    note: 'Approximate: prepared from main 184001d with the uncommitted EM27 changes of branch em27.'
+  config:
+    method: EM27 hourly soundings through the satellite pipeline (D19-D24, D31); legacy-layout output
+    met: UMG_Mk11PT
+    name_build: NAME 8.7.1, patched (fate records)
+    domain: EUROPE
+    options:
+      threads: 4
+      max_travel_days: 30
+      modelled_levels: 16
+      particles_per_second: 30 per level
+  outputs:
+  - footprints/EM27-WEY-XCH4-column_EUROPE_202505.nc
+  - footprints/EM27-WEY-XCO2-column_EUROPE_202505.nc
+  - footprints/EM27-WEY-XCO-column_EUROPE_202505.nc
+  - obs/EM27-WEY
+  raw: /work/scratch-pw5/mattrigby/name-satellite/em27_test_20261201b/EM27-WEY_EM27_PROFFAST_v2.4_202505/
+    (the runs; em27_test_20261201/ holds the first 12 May run, before the column started at the instrument)
+  raw_status: on-scratch
+  cited_in:
+  - docs/plan.md
+  notes: '22 days with good data, 138 hourly soundings. 12 May first (jobs 9949877-9; 3.4 h on 4 threads,
+    16.0 GB, Mk11), before the column started at the instrument; then all 22 days with that fix (em27_test_20261201b,
+    jobs 10007029-10007074: all completed, 2.3-5.4 h on 4 threads, at most 16.1 GB, no NAME errors). Each
+    run records its code version (day.json, code_version.json). Legacy-layout files written 2 Dec 2026
+    (legacy_output): 138 soundings per species; footprint totals 0.53-6.74 (median 2.67) (mol/mol)/(mol
+    m-2 s-1) for XCH4; 86-94% of each column''s particles leave through the sides. Starting the column
+    at the instrument changed the 12 May totals by -5.3 to +1.1% (median -0.3%), within particle noise.'
 - id: GOSAT-BRAZIL_GOSAT-1_v10.0_201301_10day-2026-11-26
   project: name-satellite-future
   title: 'GOSAT-BRAZIL, GOSAT-1 v10.0, January 2013: first month with the future method'

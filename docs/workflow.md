@@ -18,6 +18,22 @@ skip `validation/` and `dev/scripts/`.
          footprint netCDF ◄─ 6. Combine into column ◄─ 5. Read NAME output ◄─ 4. Run NAME (LOTUS2)
 ```
 
+## Ground-based EM27/SUN columns (`em27.py`, `legacy_output.py`; D31)
+The UK EM27/SUN network's daily COCCON (PROFFAST) files go through the same runs as a satellite
+product (`PRODUCT` = `"EM27 PROFFAST v2.4"`, `SITE` = `EM27-<CODE>`, e.g. `EM27-WEY`, in the
+EUROPE domain). Instead of downloading an L2 file, `prepare` reads the site's files of the day
+(copied to scratch first) and `em27.day_table` averages the good measurements of each instrument
+and clock hour into one sounding, put on the satellite pipeline's 20 levels (16 released, from
+the instrument to 100 hPa; the release layers start at the instrument, not the model ground,
+unless it is below the model ground) with dry-air pressure weights and layer-mean averaging kernels and priors
+for XCH4, XCO2 and XCO. Steps 2-4 are unchanged. Step 6 runs once per species
+(`processing.process_day(..., kernel_variable=...)`), and `legacy_output` writes the results in the
+legacy layout the inversion reads today: one footprint file per species and month
+(`EM27-WEY-XCH4-column_EUROPE_202505.nc`) and daily observation files:
+
+    uv run python -m name_satellite.prepare "EM27 PROFFAST v2.4" EM27-WEY 2025-05 WORK
+    uv run python -m name_satellite.legacy_output WORK/EM27-WEY_EM27_PROFFAST_v2.4_202505 OUT
+
 ## Preparing runs from current L2 data (`name_satellite/prepare.py`)
 `python -m name_satellite.prepare PRODUCT SITE YYYY-MM WORK [--test]` chains steps 1-4 for a
 month. For each day it downloads the L2 file (`l2_files.py`, CEDA over HTTPS; days without a file
