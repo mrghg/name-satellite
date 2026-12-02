@@ -138,7 +138,12 @@ def read_day(day_folder, allow_test=False):
             "2026-11-13 (when it was called sounding_id); prepare the day again"
         )
     output = day_folder / "output"
-    fields = read_fields_folder(output)
+    # Column species (D33): one field per sounding and gas, named in species.csv (written by
+    # prepare for COLUMN_GASES products); runs without it have one field per release.
+    column_species = None
+    if (day_folder / "species.csv").exists():
+        column_species = pd.read_csv(day_folder / "species.csv", dtype=str)
+    fields = read_fields_folder(output, label="source" if column_species is None else "species")
     if set(fields["units"].values) != {"ppm s"}:
         raise ValueError(f"Expected mixing ratio in ppm s, got {set(fields['units'].values)}")
     particles, z_units = read_name_fate_file(output / "Particles_C1.txt")
@@ -155,7 +160,7 @@ def read_day(day_folder, allow_test=False):
         name_version = f.readline().strip()
     return {"info": info, "site": site, "obs": obs, "members": members, "plan": plan,
             "fields": fields, "particles": particles, "met": met, "name_version": name_version,
-            "settings": settings}  # fmt: skip
+            "settings": settings, "species": column_species}  # fmt: skip
 
 
 # ---------------------------------------------------------------------------------------------
@@ -366,8 +371,17 @@ def process_day(day_folder, allow_test=False, kernel_variable="xch4_averaging_ke
 
     # --- Match sources, groups and soundings by their IDs, never by order. -------------------
     plan = plan.set_index("source_name", drop=False)
-    if sorted(fields["source"].values) != sorted(plan.index):
-        raise ValueError("Fields sources and release plan sources differ")
+    species = day["species"]
+    gas = kernel_variable.removeprefix("x").removesuffix("_averaging_kernel")
+    if species is None:
+        if sorted(fields["source"].values) != sorted(plan.index):
+            raise ValueError("Fields sources and release plan sources differ")
+    else:
+        species = species[species["gas"] == gas].set_index("sounding_id")["species"]
+        if sorted(species.index) != sorted(str(s) for s in obs["sounding_id"].values):
+            raise ValueError(f"species.csv does not name a {gas} species for every sounding")
+        if not set(species.values) <= set(fields["species"].values):
+            raise ValueError(f"Fields files lack some {gas} column species")
     plan["source_number"] = [int(name.removeprefix("SourceID_")) for name in plan.index]
     groups = plan.groupby("release_group")
     for group_id, releases in groups:
@@ -387,16 +401,17 @@ def process_day(day_folder, allow_test=False, kernel_variable="xch4_averaging_ke
     )
     source_names = ordered.index.to_numpy().reshape(len(group_order), n_levels)
 
-    # --- 6a: per-release footprints, (group, level, lat, lon). ------------------------------
+    # --- 6a: per-release footprints, (group, level, lat, lon); none with column species. -------
     lat = fields["lat"].values
     lon = fields["lon"].values
     durations = (plan["release_start"] - plan["release_end"]).dt.total_seconds().unique()
     if len(durations) != 1:
         raise ValueError(f"Releases of different durations: {durations}")
     area = grid_cell_area_m2(lat, lon)
-    per_release = footprint_from_mixing_ratio(
-        fields.sel(source=source_names.ravel()).values, area, float(durations[0])
-    ).reshape(len(group_order), n_levels, len(lat), len(lon))
+    if species is None:
+        per_release = footprint_from_mixing_ratio(
+            fields.sel(source=source_names.ravel()).values, area, float(durations[0])
+        ).reshape(len(group_order), n_levels, len(lat), len(lon))
 
     # --- 6b: particle fates per release. -------------------------------------------------
     particles = day["particles"]
@@ -425,7 +440,14 @@ def process_day(day_folder, allow_test=False, kernel_variable="xch4_averaging_ke
                 for s in range(len(sounding_ids))]  # fmt: skip
         return np.stack(sums)
 
-    data = {"srr": column(per_release)}
+    if species is None:
+        data = {"srr": column(per_release)}
+    else:
+        # Column species (D33): NAME already weighted the levels (the releases emitted each
+        # sounding's species at its weights), so each field converts straight to the column.
+        names = [species[s] for s in sounding_ids]
+        data = {"srr": footprint_from_mixing_ratio(fields.sel(species=names).values, area,
+                                                   float(durations[0]))}  # fmt: skip
     for face in FACES:
         data[f"particle_locations_{face}"] = column(fates[face])
         data[f"mean_age_particles_{face}"] = _mean_age(

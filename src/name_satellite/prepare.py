@@ -89,6 +89,8 @@ Written on LOTUS2:
     and ``level0_above_model_ground_m`` (approximate, from the pressure ratio);
   - ``release_groups.csv``: one row per sounding: ``sounding_id``, ``release_group`` (the group's
     ID = sounding ID of its earliest member, D20);
+  - ``column_weights.csv`` and ``species.csv`` (column-species products, D33: EM27): each
+    sounding's weight per gas and level, and the NAME species of each sounding and gas;
   - ``release_plan.csv``: one row per NAME release (source), columns as
     ``releases.build_release_plan`` (``source_name`` SourceID_<n>, ``point_number`` = group
     number, ``level_number`` 1-16, ``release_end``/``release_start`` UTC, ``lon``/``lat``/
@@ -155,11 +157,14 @@ from name_satellite.observations import (
 from name_satellite.release_groups import group_soundings, release_points
 from name_satellite.release_met import MAX_SOUNDINGS, release_met_soundings
 from name_satellite.releases import (
+    COLUMN_GASES,
     MODELLED_LEVELS,
     PARTICLE_RATES,
     RELEASE_SECONDS,
     build_release_plan,
     check_modelled_levels,
+    column_species,
+    column_weights_table,
     height_above_model_ground_m,
     release_surface_hpa,
     scale_to_model_surface,
@@ -476,7 +481,15 @@ def write_main_input(run_folder):
     plan.to_csv(run_folder / "release_plan.csv", index=False)
     settings = run_settings(site, run_folder, day, info["threads"], info["test"],
                             info.get("ukv", False))  # fmt: skip
-    write_name_input(run_folder / "input.txt", plan, settings)
+    weights = species = None
+    if info["product"] in COLUMN_GASES:
+        # One NAME species per sounding and gas (D33): the releases emit them at the soundings'
+        # weights; species.csv names them for processing.
+        weights = column_weights_table(obs, members, n_levels, COLUMN_GASES[info["product"]])
+        species = column_species(weights)
+        weights.to_csv(run_folder / "column_weights.csv", index=False)
+        species.to_csv(run_folder / "species.csv", index=False)
+    write_name_input(run_folder / "input.txt", plan, settings, weights, species)
     print(f"{run_folder}: {len(surface)} soundings in {members['release_group'].nunique()} release "
           f"groups, {len(plan)} releases; model/retrieval surface pressure "
           f"{surface['ratio'].min():.4f}-{surface['ratio'].max():.4f}")  # fmt: skip

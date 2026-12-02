@@ -392,3 +392,53 @@ def build_release_plan(
                 row[id_name] = str(point_ids[p])
             rows.append(row)
     return pd.DataFrame(rows)
+
+
+# Products whose columns are written one NAME species per sounding and gas (D33): each release
+# emits, for every sounding in its release group and every gas, a species at that sounding's
+# weight (pressure weight x the gas's averaging kernel) for the release's level, and NAME outputs
+# each column footprint directly. Other products keep one field request per release.
+COLUMN_GASES = {"EM27 PROFFAST v2.4": ("ch4", "co2", "co")}
+
+
+def column_weights_table(obs, members, n_levels, gases):
+    """Weights of every sounding's modelled levels, per gas: the source strengths of D33.
+
+    Args:
+        obs: observation Dataset (``pressure_weights`` and ``x<gas>_averaging_kernel``).
+        members: sounding -> release group (``release_groups.csv``).
+        n_levels: modelled levels (``MODELLED_LEVELS``).
+        gases: e.g. ("ch4", "co2", "co").
+
+    Returns:
+        DataFrame with columns sounding_id, release_group, gas, level_number, weight
+        (pressure weight x averaging kernel, dimensionless), in obs order.
+
+    Raises:
+        ValueError if a weight is missing or negative (NAME needs a source strength >= 0).
+    """
+    group_of = members.set_index("sounding_id")["release_group"]
+    ids = [str(s) for s in obs["sounding_id"].values]
+    rows = []
+    for gas in gases:
+        weight = (obs["pressure_weights"].values[:, :n_levels]
+                  * obs[f"x{gas}_averaging_kernel"].values[:, :n_levels]).astype(float)  # fmt: skip
+        if not np.isfinite(weight).all() or (weight < 0).any():
+            raise ValueError(f"Missing or negative {gas} column weights in the modelled levels")
+        for s, sounding in enumerate(ids):
+            for level in range(1, n_levels + 1):
+                rows.append((sounding, group_of[sounding], gas, level, weight[s, level - 1]))
+    return pd.DataFrame(rows, columns=["sounding_id", "release_group", "gas", "level_number",
+                                       "weight"])  # fmt: skip
+
+
+def column_species(weights):
+    """NAME species name of each (sounding, gas): ``C<n>_<GAS>``, soundings numbered in order of
+    first appearance. Returns a DataFrame (sounding_id, gas, species)."""
+    soundings = list(dict.fromkeys(weights["sounding_id"]))
+    number = {s: k for k, s in enumerate(soundings, start=1)}
+    pairs = weights[["sounding_id", "gas"]].drop_duplicates().reset_index(drop=True)
+    names = []
+    for sounding, gas in zip(pairs["sounding_id"], pairs["gas"], strict=True):
+        names.append(f"C{number[sounding]}_X{gas.upper()}")
+    return pairs.assign(species=names)

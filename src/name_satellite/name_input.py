@@ -213,13 +213,23 @@ def run_timing(plan, settings):
 # ---------------------------------------------------------------------------------------------
 
 
-def main_options_block(settings, n_sources):
+def main_options_block(settings, n_sources, n_species=None):
+    """``Main Options``; with ``n_species`` (column species, D33) also ``Max # Species``."""
+    if n_species is None:
+        return (
+            "Main Options:\n"
+            "Absolute or Relative Time?, Fixed Met?, Flat Earth?, Run Name, Random Seed, "
+            "Max # Sources, Max # Field Reqs, Max # Field Output Groups, Backwards?\n"
+            f"Absolute, No, No, {settings.run_name}, {settings.random_seed}, {n_sources}, "
+            f"{settings.max_field_requirements}, {settings.max_field_output_groups}, Yes\n"
+        )
     return (
         "Main Options:\n"
         "Absolute or Relative Time?, Fixed Met?, Flat Earth?, Run Name, Random Seed, "
-        "Max # Sources, Max # Field Reqs, Max # Field Output Groups, Backwards?\n"
-        f"Absolute, No, No, {settings.run_name}, {settings.random_seed}, "
-        f"{n_sources}, {settings.max_field_requirements}, {settings.max_field_output_groups}, Yes\n"
+        "Max # Species, Max # Sources, Max # Field Reqs, Max # Field Output Groups, Backwards?\n"
+        f"Absolute, No, No, {settings.run_name}, {settings.random_seed}, {n_species}, "
+        f"{n_sources}, {settings.max_field_requirements}, {settings.max_field_output_groups}, "
+        "Yes\n"
     )
 
 
@@ -339,19 +349,17 @@ def domain_block(settings, timing):
     )
 
 
-def species_block():
+def species_block(names=("INERT-TRACER",)):
     # Molecular weight 1 g/mol and a release of 1 g/s: mixing ratio output then converts to a
-    # footprint without any molar-mass factor (footprints.footprint_from_mixing_ratio).
-    return (
-        "Species:\n"
-        "Name, Category, Half Life, UV Loss Rate, Surface Resistance, Deposition Velocity, "
-        "Molecular Weight, Material Unit\n"
-        "INERT-TRACER, INERT, Stable, 0.00E+00, , 0.0, 1.0, g\n"
-        "\n"
-        "Species Uses:\n"
-        "Species, On Particles?, On Fields?, Advect Field?\n"
-        "INERT-TRACER, Yes, No, No\n"
-    )
+    # footprint without any molar-mass factor (footprints.footprint_from_mixing_ratio). Column
+    # species (D33) are the same inert tracer, one per sounding and gas.
+    lines = ["Species:",
+             "Name, Category, Half Life, UV Loss Rate, Surface Resistance, Deposition Velocity, "
+             "Molecular Weight, Material Unit"]  # fmt: skip
+    lines += [f"{name}, INERT, Stable, 0.00E+00, , 0.0, 1.0, g" for name in names]
+    lines += ["", "Species Uses:", "Species, On Particles?, On Fields?, Advect Field?"]
+    lines += [f"{name}, Yes, No, No" for name in names]
+    return "\n".join(lines) + "\n"
 
 
 def dispersion_options_block(settings):
@@ -587,6 +595,72 @@ def nest_declarations(inner, outer):
     return "\n".join(out)
 
 
+# Species particles can carry in NAME 8.7.1 (D33; not yet reached): soundings x gases per run.
+MAX_SPECIES_PER_RUN = 216
+
+
+def column_sources_and_requests_block(plan, weights, species, settings, timing):
+    """Sources and field requests with one species per sounding and gas (D33).
+
+    Each release emits, for every sounding of its release group and every gas, that sounding's
+    species at its weight for the release's level (g/s, i.e. mol/s at molecular weight 1). A
+    species' field is then Σ_j weight_j x (level j's field at 1 g/s): the column footprint once
+    converted (``footprints.footprint_from_mixing_ratio``), as the per-release fields combined
+    with the same weights (``processing``), but from one field request per species instead of one
+    per release. Requests are by species, not restricted to a source, in output groups of at most
+    MAX_FIELD_COLUMNS_PER_GROUP.
+
+    Args:
+        plan: release plan (``releases.build_release_plan``).
+        weights: ``releases.column_weights_table`` for the plan's release groups.
+        species: ``releases.column_species`` (sounding_id, gas, species).
+        settings, timing: as ``sources_and_requests_block``.
+    """
+    name_of = species.set_index(["sounding_id", "gas"])["species"]
+    weight = weights.set_index(["release_group", "level_number"])
+    per_release = {key: rows for key, rows in weight.groupby(level=[0, 1], sort=False)}
+    n_columns = max(len(rows) for rows in per_release.values())
+    lines = [
+        "Sources:",
+        "Name, Start Time, Stop Time, # Particles, "
+        + ", ".join(["Source Strength"] * n_columns)
+        + ", Shape, H-Coord, Z-Coord, Set of Locations, Location, dH-Metres?, dZ-Metres?, X, Y, "
+        "Z, dX, dY, dZ, Angle, Top Hat, Plume Rise?, Temperature, Volume Flow Rate, Max Age, "
+        "No Reflect?",
+    ]
+    for release in plan.itertuples():
+        rows = per_release[(release.release_group, release.level_number)]
+        strengths = [f"{name_of[(s, g)]} {w:.6e} g/s"
+                     for s, g, w in zip(rows["sounding_id"], rows["gas"], rows["weight"],
+                                        strict=True)]  # fmt: skip
+        strengths += [""] * (n_columns - len(strengths))
+        z_coord, z, dz = source_vertical(release)
+        dz_metres = "Yes" if z_coord == "m agl" else "No"
+        # Backwards run: the source "starts" at the later time and "stops" at the earlier one.
+        lines.append(
+            f"{release.source_name}, {release.release_start.strftime(NAME_TIME_FORMAT)}, "
+            f"{release.release_end.strftime(NAME_TIME_FORMAT)}, "
+            f"{particle_rate(release.particles_per_second)}, {', '.join(strengths)}, Cuboid, "
+            f"Lat-Long, {z_coord}, , , No, {dz_metres}, {release.lon!r}, {release.lat!r}, {z!r}, "
+            f"{release.dlon!r}, {release.dlat!r}, {dz!r}, 0.0, Yes, No, 0.0, 0.0, infinity, Yes"
+        )
+    n_steps = timing["window_hours"] * 60 // settings.sync_minutes
+    lines += [
+        "",
+        "Output Requirements - Fields:",
+        "Name, Quantity, Species, Source, H-Grid, Z-Grid, T-Grid, BL Average, T Av Or Int, "
+        "Av Time, # Av Times, Sync?, Output Route, Across, Separate File, Output Format, "
+        "Output Group",
+    ]
+    for index, name in enumerate(species["species"]):
+        lines.append(
+            f"Req_H1Z1_{name}, Mixing Ratio, {name}, , HGrid1, ZGrid1, TGridEndOfRun, No, Int, "
+            f"{timing['window_hours']}:00, {n_steps}, No, D, TZ, T, IA, "
+            f"{fields_output_group(index)}"
+        )
+    return "\n".join(lines) + "\n"
+
+
 def met_declarations_block(settings):
     """The NAME team's 8.7.1 met declarations for this run's met, filled in for this run.
 
@@ -635,12 +709,14 @@ def met_declarations_block(settings):
 # ---------------------------------------------------------------------------------------------
 
 
-def name_input_text(plan, settings):
+def name_input_text(plan, settings, weights=None, species=None):
     """Text of the NAME input file for one day's release plan.
 
     Args:
         plan: release plan (``releases.build_release_plan``), one row per NAME source.
         settings: ``RunSettings``.
+        weights, species: for column species (D33; ``releases.column_weights_table`` and
+            ``releases.column_species``); None for one field request per release.
 
     Raises:
         ValueError for an unknown ``settings.integration``, a placeholder left unfilled in the
@@ -648,19 +724,30 @@ def name_input_text(plan, settings):
         (``release_met.MAX_SOUNDINGS``).
     """
     timing = run_timing(plan, settings)
+    if (weights is None) != (species is None):
+        raise ValueError("Column species need both weights and species names")
+    if species is None:
+        names = ("INERT-TRACER",)
+        sources = sources_and_requests_block(plan, settings, timing)
+    else:
+        if len(species) > MAX_SPECIES_PER_RUN:
+            raise ValueError(f"{len(species)} column species in one run; particles can carry at "
+                             f"most {MAX_SPECIES_PER_RUN}")  # fmt: skip
+        names = tuple(species["species"])
+        sources = column_sources_and_requests_block(plan, weights, species, settings, timing)
     blocks = [
         "! NAME input file written by name_satellite (https://github.com/mrghg/name-satellite)\n",
-        main_options_block(settings, len(plan)),
+        main_options_block(settings, len(plan), None if species is None else len(species)),
         restart_and_cases_block(),
         openmp_block(settings),
         timer_block(settings),
         files_and_coordinates_block(settings),
         grids_block(settings, timing),
         domain_block(settings, timing),
-        species_block(),
+        species_block(names),
         dispersion_options_block(settings),
         particle_output_block(settings),
-        sources_and_requests_block(plan, settings, timing),
+        sources,
         met_declarations_block(settings),
     ]
     if settings.release_met:
@@ -669,9 +756,9 @@ def name_input_text(plan, settings):
     return "\n".join(blocks)
 
 
-def write_name_input(path, plan, settings):
+def write_name_input(path, plan, settings, weights=None, species=None):
     """Write the NAME input file (``name_input_text``) to ``path``; returns the path."""
     path = Path(path)
     write_met_definition(settings)
-    path.write_text(name_input_text(plan, settings))
+    path.write_text(name_input_text(plan, settings, weights, species))
     return path

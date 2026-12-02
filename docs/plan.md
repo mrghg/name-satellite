@@ -199,6 +199,13 @@ import `future`, and the legacy validation tests keep passing.
   partitions 2, 5, 6, 9). First attempt (12 May 2025) stopped at NAME's limit of 20 met
   definitions, which led to D32. Next: one Weybourne day global vs UKV (cost, surface pressure,
   footprints), then rerun the month.
+- ◐ Column species (D33): one species per sounding and gas, written and tested; 12 May 2025 at
+  Weybourne matches the per-release runs to text precision with global and UKV met; particle
+  loop 14% (global) and 52% (UKV) shorter; met reading dominates EM27 runs.
+- ◐ UKV (D32) on 12 May 2025: runs cleanly on stock NAME; 2 h 54 min and 20.6 GB (species), about
+  the global run's cost on the same node. Totals within -6 to +14% of global met, near-site
+  footprints 0.6-1.3x. Open: UKV boundary layer 46-109 m at Weybourne (global 154-269 m) and
+  model ground ~30 m below the instrument (global 6-7 m): check UKV land/sea mask and orography.
 - ☐ The other nine sites and months; Mk12 (2026) once its memory is measured (see above).
 - ☐ The D23 (sounding-keyed) layout for EM27, when the inversion reads it.
 

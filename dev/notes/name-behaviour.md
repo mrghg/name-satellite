@@ -183,6 +183,12 @@ branch `future-method`).
   storage is larger than any contention at this scale.
 - Sizing runs from these numbers: `docs/future/run-sizing.md`.
 
+## Run time varies by node (2 Dec 2026)
+- The same EM27 day (Weybourne, 12 May 2025, 30-day back-run) spent 12,970 s outside the particle
+  loop (mostly met reading) on host1162 and 7,355 s on host1023 with global Mk11 met; with UKV
+  32,430 s against 8,732 s. host1162 was also the slowest node in the Nov 2026 profiling. Compare
+  run times only within one node, or over several runs.
+
 ## Runs that look successful but are not
 NAME can exit 0 while writing errors to `<input>Error.txt` (e.g. particles lost when two jobs restored
 met into the same folder at once). Judge a run by its error file; our job scripts fail if it is not
