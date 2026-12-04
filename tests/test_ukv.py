@@ -105,3 +105,12 @@ def test_reduced_global_definition_keeps_the_partitions_the_domain_needs(tmp_pat
     assert "UMG_Mk10_L59PT2pp Whole" in text
     assert "UMG_Mk10_L59PT3pp Whole" not in text
     assert "UMG_Mk10_PT9 HGridV" in text
+
+
+def test_met_description_names_the_nested_ukv():
+    from name_satellite.name_input import met_description
+
+    assert met_description(settings_for(ukv=False)) == "UMG_Mk11PT"
+    assert met_description(settings_for()) == (
+        "UM1p5km_Mk4PT nested in UMG_Mk11PT (partitions 2, 5, 6, 9)"
+    )
