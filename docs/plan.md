@@ -185,6 +185,22 @@ import `future`, and the legacy validation tests keep passing.
 - ☐ A planner that groups releases into jobs for the fewest core-hours.
 - ☐ Output options to scope: footprints for upper layers (mass conservation), time-resolved
   footprints.
+- ◐ Simulated mole fractions, legacy vs improved vs future (2026-12-04):
+  `fluxes.py` (area-weighted regridding onto any regular grid, after GLIDE's
+  `regrid_conservative`), `background.py` (a global 3D CH4 field averaged over the 1 km height
+  bins above ground, sampled on the domain faces), `future/mole_fractions.py` (finest-level rule;
+  background at the end positions), `dev/scripts/method_studies/compare_mole_fractions.py`.
+  EDGAR 2024 and CAMS (TM5-MP v25r1, June 2025 mean) on January 2013, output in
+  `/work/scratch-pw5/$USER/name-satellite/mole_fractions_20261204b`. Compared as the mean over
+  the modelled column, background + enhancement / W. 1 Jan: enhancement improved / legacy 1.045,
+  future (SOUTHAMERICA flux) / improved 0.97 (10–90%: 0.77–1.68); background improved − legacy
+  +3.5 ppb (8.9% of the legacy column leaves at 15–20 km, where CH4 is low, against 5.1%:
+  X10; leaving out exits above 15 km, −0.07 ppb),
+  future − improved +2.1 ppb (−1.9 to +6.2). January, future − legacy simulated: +0.1 ppb
+  (−7.0 to +6.9). The future / improved scatter is deep convection: 13 Jan, future set-up with
+  it on / off, enhancement ratio median 1.01 (10–90%: 0.86–2.57), 0.99 within 300 km
+  (`explain_mole_fraction_differences.py`). ☐ Sample the field at the exit / end times (needs a field covering the
+  soundings' period).
 
 ## Ground-based EM27/SUN columns (D31)
 - ☑ Reader (`em27.py`): hourly soundings for XCH4, XCO2, XCO on the 20-level layout; EM27 sites

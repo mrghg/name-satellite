@@ -182,3 +182,45 @@ def test_density_is_the_same_on_every_level_for_a_uniform_density(synthetic):
     for level in ("coarse", "medium"):
         density = footprint_density(sounding_footprint(uniform, "s1", level))
         np.testing.assert_allclose(density.values, 1.0, rtol=1e-3)
+
+
+def test_enhancement_counts_each_place_once_at_its_finest_level(synthetic):
+    """A flux that is constant inside each 2.5° cell (random between cells) is the same on all
+    three levels, and the synthetic levels agree exactly, so the finest-level enhancement must
+    equal Σ (0.1° footprint field × flux) over the whole globe: no part counted twice or missed."""
+    from name_satellite.future.mole_fractions import enhancements, fluxes_on_levels
+
+    ds, truth = synthetic
+    rng = np.random.default_rng(2)
+    per_coarse_cell = rng.random((72, 144)) * 1e-8  # mol m-2 s-1
+    fine_flux = np.repeat(np.repeat(per_coarse_cell, 25, axis=0), 25, axis=1)
+    lat, lon = global_centres(0.1)
+    flux = xr.DataArray(fine_flux, dims=("lat", "lon"), coords={"lat": lat, "lon": lon})
+    result = enhancements(ds, fluxes_on_levels(flux))
+    for sounding, field in truth.items():
+        expected = (field * fine_flux).sum()
+        assert result.loc[sounding, "total"] == pytest.approx(expected, rel=1e-9)
+        parts = result.loc[sounding, ["fine", "medium", "coarse"]]
+        assert (parts > 0).all()
+
+
+def test_background_from_end_positions(synthetic):
+    """End positions spread evenly (and the top bin) against a field that depends on height:
+    the background is the mean over the 21 bins, and the shares sum to the column weight."""
+    from name_satellite.future.mole_fractions import backgrounds, field_on_coarse_grid
+
+    ds, _ = synthetic
+    lat, lon = (np.array(values) for values in global_centres(1.0))
+    heights = np.arange(500.0, 20000.0, 1000.0)
+    bins = xr.DataArray(
+        1800.0 + np.arange(20)[:, None, None] + 0 * lat[None, :, None] + 0 * lon,
+        dims=("height", "lat", "lon"),
+        coords={"height": heights, "lat": lat, "lon": lon},
+    )
+    top = bins.isel(height=0, drop=True) * 0 + 1850.0
+    field = field_on_coarse_grid(bins, top)
+    assert field.shape == (21, 72, 144)
+    result = backgrounds(ds, field)
+    expected = (np.arange(20).sum() + 1800.0 * 20 + 1850.0) / 21
+    np.testing.assert_allclose(result["background_ppb"], expected)
+    np.testing.assert_allclose(result["share_total"], 0.5)
