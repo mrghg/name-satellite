@@ -27,6 +27,12 @@ Steps 1-7 are those of the main workflow (``prepare``): soundings, the model sur
   - boundary-layer depth limits as the NAME team's met declarations (minimum 100 m; the main
     workflow keeps legacy's 40 m).
 * No release-point met requests (not used by ``future.processing``).
+* **Trajectories** (optional, ``Options.trajectory_particles_per_release`` = k; docs/future/
+  trajectories.md): NAME also writes the position (lon, lat, m agl) of the first k particles of
+  every release every ``trajectory_interval_hours`` (``Trajectories_C1.txt``), using the
+  "First Particle"/"Last Particle" columns of its particle output (NAME docs B01). NAME still
+  follows every particle and the footprints use them all; only the positions written are a
+  subset. Each trajectory of level j stands for weight_j / k of a sounding's column.
 * **Layouts** (``Options.layout``): how NAME's output maps to soundings.
   - ``species`` (default): one species per sounding. Each release emits the species of every
     sounding sharing its release group, at that sounding's weight for the release's level
@@ -56,13 +62,16 @@ Command line
 ::
 
     uv run python -m name_satellite.future.setup PRODUCT SITE YYYY-MM WORK [--test] [--profiling]
-        [--days=D1,D2,...]
+        [--days=D1,D2,...] [--trajectories=K]
     uv run python -m name_satellite.future.setup main-input RUN_FOLDER
     uv run python -m name_satellite.future.setup split MONTH_FOLDER YYYY-MM-DD[,...] N
-        [--parts=1,2] [--threads=T] [--output-grids=coarse] [--label=NAME]
+        [--parts=1,2] [--threads=T] [--output-grids=coarse] [--trajectories=K|none]
+        [--label=NAME]
 
 The month folder is ``WORK/<SITE>_<PRODUCT>_<YYYYMM>_future/``; submit with its ``submit.sh``.
-``--test``: 1 hour of travel, debug queue. ``main-input`` is what each main job runs first.
+``--test``: 1 hour of travel, debug queue. ``--trajectories=K``: write the first K particles of
+every release hourly (``Options.trajectory_particles_per_release``; ``split`` takes ``none`` too).
+``main-input`` is what each main job runs first.
 ``split`` writes ``profile_<label>_part<k>`` folders (default label ``split<N>_<YYYYMMDD>``) for
 already-prepared days, each with its job (submit with ``sbatch``); options as listed above.
 
@@ -174,6 +183,12 @@ class Options:
     # "species": one species per sounding, its weights as the releases' strengths (default);
     # "sources": one species, field requests per release, weights applied in processing.
     layout: str = "species"
+    # Trajectories (see the module docstring): None writes none; k writes the first k particles of
+    # every release (k = 63 for ~1,000 per sounding column of 16 levels) every
+    # trajectory_interval_hours (whole hours, counted back from the latest release start: NAME's
+    # sync times; see trajectory_time_grid).
+    trajectory_particles_per_release: int | None = None
+    trajectory_interval_hours: int = 1
 
 
 # Profiling variants: name -> (days used, options). Each changes one thing from the defaults.
@@ -425,6 +440,85 @@ def species_sources_and_requests_block(plan, boxes, weights, species, settings, 
     return "\n".join(lines) + "\n"
 
 
+def particles_per_release(plan):
+    """Particles NAME releases from each release of the plan: rate (1/s) x duration (s) + 1.
+
+    NAME releases one particle more than rate x duration (a one-hour release at 6/s gave 21,601
+    particles; dev/notes/name-behaviour.md).
+    """
+    seconds = (plan["release_start"] - plan["release_end"]).dt.total_seconds()
+    return (plan["particles_per_second"] * seconds).round().astype(int) + 1
+
+
+def trajectory_time_grid(plan, max_age_hours, interval_hours):
+    """When trajectory positions are written: (t0, number of times).
+
+    In a back-run NAME's time grid counts back from t0 (dev/notes/name-behaviour.md). NAME writes
+    particle positions only at its sync times, which count back in steps of the sync time
+    (6 min) from the run's start, the latest release start; a grid time between two sync times
+    is written at the next sync time back but labelled with the grid time (smoke test of
+    4 Dec 2026: positions labelled 15:00 were at 14:57 in a run starting 16:45). So t0 is the
+    latest release start itself, and every grid time (whole hours before it) is a sync time;
+    the times are therefore not whole UTC hours. The grid reaches back to the earliest release
+    end minus ``max_age_hours``, when the last particles stop. Nothing is written at a time when
+    no particle exists yet.
+
+    Args:
+        plan: release plan (``release_start`` is the later time of each release, back-run).
+        max_age_hours, interval_hours: hours (whole hours: a whole number of 6-min sync steps).
+
+    Returns:
+        (pd.Timestamp t0, int n_times).
+    """
+    if interval_hours < 1 or int(interval_hours) != interval_hours:
+        raise ValueError(f"Trajectory interval must be whole hours, not {interval_hours}")
+    interval = pd.Timedelta(hours=interval_hours)
+    t0 = plan["release_start"].max()
+    earliest = plan["release_end"].min() - pd.Timedelta(hours=max_age_hours)
+    n_times = (t0 - earliest) // interval + 1
+    return t0, int(n_times)
+
+
+def particle_output_block(plan, settings, options):
+    """Particle output: the fate records (every particle when it stops, X20) and, if asked, the
+    trajectories (the first k particles of every release on an hourly time grid).
+
+    Fate records as ``name_input.particle_fate_block``. Trajectories: NAME's "First Particle" and
+    "Last Particle" (1..k, per source) restrict the output to k particles of each release (NAME docs
+    B01); output name "Trajectories", file ``Trajectories_C1.txt``.
+
+    Raises:
+        ValueError if k is below 1 or above the particles of the smallest release (each sampled
+        particle then stands for weight / k of its level, the same k on every level).
+    """
+    k = options.trajectory_particles_per_release
+    if k is None:
+        return name_input.particle_fate_block(settings)
+    smallest = particles_per_release(plan).min()
+    if not 1 <= k <= smallest:
+        raise ValueError(f"Trajectory particles per release must be 1..{smallest} (the smallest "
+                         f"release), not {k}")  # fmt: skip
+    t0, n_times = trajectory_time_grid(plan, settings.max_age_hours,
+                                       options.trajectory_interval_hours)  # fmt: skip
+    met = "Yes" if settings.fate_met else "No"
+    z = settings.fate_z_coord
+    return (
+        "Temporal Grids:\n"
+        "Name, nt, dt, t0\n"
+        f"TGridTrajectories, {n_times}, {hhmm(options.trajectory_interval_hours)}, "
+        f"{t0.strftime(NAME_TIME_FORMAT)}\n"
+        "\n"
+        "Output Requirements - Sets of Particle/Puff Information:\n"
+        "Output Name, Particles?, Puffs?, First Particle, Last Particle, Fate Info?, Met?, Mass?, "
+        "Plume Rise?, Dispersion Scheme?, Puff Family?, H-Coord, Z-Coord, T-Grid, Sync?, "
+        "Output Route\n"
+        # Fate records of every particle: First/Last Particle left at NAME's defaults.
+        f"Particles, Yes, No, , , Yes, {met}, No, No, No, No, Lat-Long, {z}, , Yes, D\n"
+        f"Trajectories, Yes, No, 1, {k}, No, No, No, No, No, No, Lat-Long, m agl, "
+        "TGridTrajectories, Yes, D\n"
+    )
+
+
 def met_declarations_block(settings, options):
     """The NAME team's declarations (as ``name_input``), with ``Prefetch? No`` if asked."""
     text = name_input.met_declarations_block(settings)
@@ -497,7 +591,7 @@ def input_text(plan, boxes, settings, options, weights=None):
         domain_block(settings, timing),
         species_text,
         dispersion_options_block(settings, options),
-        name_input.particle_fate_block(settings),
+        particle_output_block(plan, settings, options),
         sources_and_requests,
         met_declarations_block(settings, options),
     ]
@@ -839,12 +933,19 @@ if __name__ == "__main__":
             changes["threads"] = int(flags["threads"])
         if "output-grids" in flags:
             changes["output_grids"] = flags["output-grids"]
+        if "trajectories" in flags:
+            k = flags["trajectories"]
+            changes["trajectory_particles_per_release"] = None if k == "none" else int(k)
         parts = [int(k) for k in flags["parts"].split(",")] if "parts" in flags else None
         prepare_split(args[1], args[2].split(","), int(args[3]), parts, changes,
                       flags.get("label"))  # fmt: skip
     else:
         flags = sys.argv[1:]
         chosen = [a.removeprefix("--days=") for a in flags if a.startswith("--days=")]
-        prepare_month(*args[:4], options=Options(test="--test" in flags),
+        k = [int(a.removeprefix("--trajectories=")) for a in flags
+             if a.startswith("--trajectories=")]  # fmt: skip
+        options = Options(test="--test" in flags,
+                          trajectory_particles_per_release=k[0] if k else None)  # fmt: skip
+        prepare_month(*args[:4], options=options,
                       profiling="--profiling" in flags,
                       days=chosen[0].split(",") if chosen else None)  # fmt: skip
