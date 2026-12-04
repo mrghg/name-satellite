@@ -22,7 +22,9 @@ Each day has TWO NAME runs, because the release layers are scaled to the model's
 ``write_main_input`` (in the main job, once the surface-pressure run has finished):
   6. reads the model surface pressure and checks it against the retrieval's (model / retrieval
      within 0.9-1.1; ``surface_pressure.csv``);
-  7. scales every sounding's levels to its model surface pressure (D19); checks that the
+  7. scales every sounding's levels to start at the model surface pressure (D19; for a
+     ground-based instrument at its own pressure unless it is below the model ground, D31,
+     ``releases.release_surface_hpa``); checks that the
      modelled levels (``releases.MODELLED_LEVELS``, 16 for GOSAT) lie inside the domain and carry
      at least 0.85 of the column weight (D21); groups the soundings that share releases
      (``release_groups``, D20; ``release_groups.csv``) and plans one set of releases per group
@@ -42,12 +44,13 @@ Command line
     uv run python -m name_satellite.prepare "GOSAT-1 v10.0" GOSAT-BRAZIL 2013-01 WORK
     uv run python -m name_satellite.prepare main-input WORK/<month folder>/YYYYMMDD
 
-PRODUCT is a key of ``l2_files.PRODUCTS``, SITE of ``domains.SITES``. The month folder must not
-exist yet. ``--test``: particles travel 1 hour only, debug queue, to check a set-up quickly
-(lesson of X20); ``processing`` refuses such runs. ``--days=2013-01-01,2013-01-02``: prepare only
-these days of the month. ``main-input`` is what each day's main job runs; it can be run by hand
-once the surface-pressure run has finished (it overwrites the files it writes). Then submit with
-``bash submit.sh`` in the month folder.
+PRODUCT is a key of ``l2_files.PRODUCTS`` (or ``em27.PRODUCT`` for an EM27/SUN site such as
+``EM27-WEY``: hourly soundings from the site's daily files, D31), SITE of ``domains.SITES``. The
+month folder must not exist yet. ``--test``: particles travel 1 hour only, debug queue, to check a
+set-up quickly (lesson of X20); ``processing`` refuses such runs. ``--days=2013-01-01,2013-01-02``:
+prepare only these days of the month. ``main-input`` is what each day's main job runs; it can be run
+by hand once the surface-pressure run has finished (it overwrites the files it writes). Then submit
+with ``bash submit.sh`` in the month folder.
 
 Files (month folder ``WORK/<SITE>_<PRODUCT, spaces as _>_<YYYYMM>/``, e.g.
 ``GOSAT-BRAZIL_GOSAT-1_v10.0_201301/``)
@@ -80,10 +83,14 @@ Written on LOTUS2:
 * By ``write_main_input`` (in the main job), in ``YYYYMMDD/``:
 
   - ``surface_pressure.csv``: one row per sounding: ``sounding_id``, ``retrieval_hpa`` (level 0),
-    ``model_hpa``, ``ratio`` (model / retrieval, applied to every level, D19), ``domain_top_hpa``
-    (model pressure at the 20 km agl domain top, D21);
+    ``model_hpa``, ``ratio`` (model / retrieval), ``domain_top_hpa`` (model pressure at the
+    20 km agl domain top, D21), ``release_surface_hpa`` (where the lowest release layer starts:
+    the model surface pressure, or for a ground-based instrument the smaller of the two, D31)
+    and ``level0_above_model_ground_m`` (approximate, from the pressure ratio);
   - ``release_groups.csv``: one row per sounding: ``sounding_id``, ``release_group`` (the group's
     ID = sounding ID of its earliest member, D20);
+  - ``column_weights.csv`` and ``species.csv`` (column-species products, D33: EM27): each
+    sounding's weight per gas and level, and the NAME species of each sounding and gas;
   - ``release_plan.csv``: one row per NAME release (source), columns as
     ``releases.build_release_plan`` (``source_name`` SourceID_<n>, ``point_number`` = group
     number, ``level_number`` 1-16, ``release_end``/``release_start`` UTC, ``lon``/``lat``/
@@ -117,11 +124,25 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from name_satellite import em27
 from name_satellite.domains import SITES
 from name_satellite.l2_files import L2FileMissing, download_l2
 from name_satellite.lotus import REPO, write_job_script, write_met_restore_job
-from name_satellite.met import PATCHED_NAME_DIR, met_version_for_period
-from name_satellite.name_input import RunSettings, run_timing, write_name_input
+from name_satellite.met import (
+    MAX_MET_DEFINITIONS,
+    NAME_DIR,
+    PATCHED_NAME_DIR,
+    met_version_for_period,
+    partitions_for_domain,
+    read_met_file_patterns,
+    ukv_version_for_period,
+)
+from name_satellite.name_input import (
+    RunSettings,
+    run_timing,
+    write_met_definition,
+    write_name_input,
+)
 from name_satellite.observations import (
     bad_pressure_mask,
     latlon_mask,
@@ -136,12 +157,19 @@ from name_satellite.observations import (
 from name_satellite.release_groups import group_soundings, release_points
 from name_satellite.release_met import MAX_SOUNDINGS, release_met_soundings
 from name_satellite.releases import (
+    COLUMN_GASES,
     MODELLED_LEVELS,
     PARTICLE_RATES,
+    RELEASE_SECONDS,
     build_release_plan,
     check_modelled_levels,
+    column_species,
+    column_weights_table,
+    height_above_model_ground_m,
+    release_surface_hpa,
     scale_to_model_surface,
 )
+from name_satellite.run_catalogue import code_version
 from name_satellite.surface_pressure import (
     read_surface_pressure,
     surface_pressure_input_text,
@@ -158,8 +186,31 @@ SCRATCH = Path(
     )
 )
 L2_CACHE = SCRATCH / "l2_cache"
+EM27_CACHE = SCRATCH / "em27_cache"
 MET_ROOT = Path(os.environ.get("NAME_SATELLITE_MET", SCRATCH / "met"))
 THREADS = 4  # about 80% efficient (benchmark, dev/notes/name-behaviour.md)
+
+
+def read_day_table(product, site, day):
+    """One day's sounding table (``observations.read_l2`` layout), or None if there is no file.
+
+    Satellite products: the day's L2 file, downloaded to ``L2_CACHE``. Ground-based EM27/SUN
+    (``em27.PRODUCT``, sites with ``em27_code``): the site's hourly soundings (``em27.day_table``,
+    files copied to ``EM27_CACHE``).
+
+    Raises:
+        ValueError if an EM27 product is asked for a satellite site or the reverse.
+    """
+    if product == em27.PRODUCT:
+        if site.em27_code is None:
+            raise ValueError(f"{site.name} is not an EM27 site")
+        return em27.day_table(site.em27_code, day, EM27_CACHE)
+    if site.em27_code is not None:
+        raise ValueError(f"{site.name} is an EM27 site: use the product {em27.PRODUCT!r}")
+    try:
+        return read_l2(download_l2(product, day, L2_CACHE))
+    except L2FileMissing:
+        return None
 
 
 def select_soundings(table, site):
@@ -185,19 +236,42 @@ def select_soundings(table, site):
     return select(table, latlon_mask(table, site.lat_bounds, site.lon_bounds))
 
 
-def run_settings(site, run_folder, day, threads, test):
+def run_settings(site, run_folder, day, threads, test, ukv=False):
     """NAME settings for one day's run (legacy defaults apart from the deviations adopted).
 
     The met version must cover from 31 days before ``day`` to the day after (30-day travel plus
     margin); output goes to ``run_folder/output``, met to ``MET_ROOT/<met version>``. With
-    ``test`` the particles travel 1 hour only. ``processing.read_day`` calls this again to
-    record the settings in the footprint file, so it must stay deterministic.
+    ``test`` the particles travel 1 hour only. With ``ukv`` (D32), UKV met (``MET_ROOT/<UKV
+    version>``) is used where it covers a particle, nested inside the global met; only for sites
+    in the EUROPE domain. ``processing.read_day`` calls this again to record the settings in the
+    footprint file, so it must stay deterministic.
 
     Raises:
-        ValueError (``met.met_version_for_period``) if no single met version is archived for
-        that period (D25: only days 29 Apr - 11 May 2013).
+        ValueError (``met.met_version_for_period``, ``met.ukv_version_for_period``) if no single
+        met version is archived for that period (D25: only days 29 Apr - 11 May 2013), or UKV
+        is asked for outside the EUROPE domain.
     """
-    met_version = met_version_for_period(day - pd.Timedelta(days=31), day + pd.Timedelta(days=1))
+    first, last = day - pd.Timedelta(days=31), day + pd.Timedelta(days=1)
+    met_version = met_version_for_period(first, last)
+    nested = {}
+    if ukv:
+        if site.domain.name != "EUROPE":
+            raise ValueError(
+                f"UKV met is only set up for the EUROPE domain, not {site.domain.name}"
+            )
+        ukv_version = ukv_version_for_period(first, last)
+        # Stock NAME takes at most MAX_MET_DEFINITIONS: keep the global partitions the domain
+        # needs (EUROPE: 2, 5, 6, 9, as the group's legacy UKV runs).
+        defns = NAME_DIR / "Resources" / "Defns"
+        partitions = tuple(partitions_for_domain(defns / met_version.definition_file,
+                                                 site.domain.dispersion))  # fmt: skip
+        n_ukv = len(read_met_file_patterns(defns / ukv_version.definition_file))
+        if n_ukv + len(partitions) > MAX_MET_DEFINITIONS:
+            raise ValueError(f"{n_ukv} UKV + {len(partitions)} global met definitions is more "
+                             f"than NAME's {MAX_MET_DEFINITIONS}")  # fmt: skip
+        nested = {"nested_met_version": ukv_version,
+                  "nested_met_folder": str(MET_ROOT / ukv_version.name),
+                  "global_partitions": partitions}  # fmt: skip
     settings = RunSettings(
         run_name=run_folder.name,
         output_folder=str(run_folder / "output"),
@@ -206,6 +280,7 @@ def run_settings(site, run_folder, day, threads, test):
         met_version=met_version,
         met_folder=str(MET_ROOT / met_version.name),
         threads=threads,
+        **nested,
     )
     if test:
         settings = dataclasses.replace(settings, max_age_hours=1)
@@ -217,7 +292,9 @@ def release_boxes(obs):
     return (obs["dlon"].values, obs["dlat"].values) if "dlat" in obs else None
 
 
-def grouped_release_plan(obs, site, n_levels, pressure_levels_hpa=None, particle_rates=None):
+def grouped_release_plan(
+    obs, site, n_levels, pressure_levels_hpa=None, particle_rates=None, release_seconds=60
+):
     """Release groups (D20) and their release plan for one day.
 
     Args:
@@ -226,6 +303,7 @@ def grouped_release_plan(obs, site, n_levels, pressure_levels_hpa=None, particle
         n_levels: number of modelled levels (``releases.MODELLED_LEVELS``, D21).
         pressure_levels_hpa: optional (sounding, level) levels to release at (D19-scaled).
         particle_rates: particles/s per level (``releases.PARTICLE_RATES``, D22); default legacy.
+        release_seconds: length of each release (``releases.RELEASE_SECONDS``; 60 s legacy).
 
     Returns:
         (plan, members): the release plan (one set of releases per group, with a
@@ -235,11 +313,12 @@ def grouped_release_plan(obs, site, n_levels, pressure_levels_hpa=None, particle
     points, members = release_points(obs, groups, site.footprint_km, pressure_levels_hpa)
     boxes = (points["dlon"].values, points["dlat"].values)
     plan = build_release_plan(points, n_levels=n_levels, footprint_diameter_km=site.footprint_km,
-                              box_degrees=boxes, particle_rates=particle_rates)  # fmt: skip
+                              box_degrees=boxes, particle_rates=particle_rates,
+                              release_seconds=release_seconds)  # fmt: skip
     return plan, members
 
 
-def prepare_day(product, site, day, month_folder, threads=THREADS, test=False):
+def prepare_day(product, site, day, month_folder, threads=THREADS, test=False, ukv=False):
     """Prepare one day: observation file, surface-pressure run and the main job.
 
     Writes the day folder ``month_folder/YYYYMMDD`` (see the module docstring), but only if the
@@ -254,6 +333,7 @@ def prepare_day(product, site, day, month_folder, threads=THREADS, test=False):
         month_folder: the month's run folder (exists).
         threads: OpenMP threads (= CPUs) of the main run.
         test: 1-hour travel and the debug queue.
+        ukv: nest UKV met inside the global met (D32; EUROPE domain only).
 
     Returns:
         A summary dict (one row of summary.csv).
@@ -264,12 +344,10 @@ def prepare_day(product, site, day, month_folder, threads=THREADS, test=False):
     """
     day = pd.Timestamp(day)
     row = {"day": f"{day:%Y-%m-%d}", "status": "", "l2_soundings": 0, "soundings": 0, "sources": 0}
-    try:
-        l2_path = download_l2(product, day, L2_CACHE)
-    except L2FileMissing:
+    table = read_day_table(product, site, day)
+    if table is None:
         row["status"] = "no L2 file"
         return row
-    table = read_l2(l2_path)
     row["l2_soundings"] = table.sizes["sounding"]
     table = select_soundings(table, site)
     row["soundings"] = table.sizes["sounding"]
@@ -284,7 +362,7 @@ def prepare_day(product, site, day, month_folder, threads=THREADS, test=False):
     (run_folder / "output").mkdir(parents=True)
     write_obs_file(table, run_folder / f"obs_{site.name}_{day:%Y%m%d}.nc")
     info = {"product": product, "site": site.name, "day": f"{day:%Y-%m-%d}", "threads": threads,
-            "test": test}  # fmt: skip
+            "test": test, "ukv": ukv, "prepared_with": code_version()}  # fmt: skip
     (run_folder / "day.json").write_text(json.dumps(info, indent=2) + "\n")
 
     # Provisional plans from the retrieval's own levels: times and positions are final (only the
@@ -292,12 +370,15 @@ def prepare_day(product, site, day, month_folder, threads=THREADS, test=False):
     # number of releases and the run timing.
     obs = to_obs(table)
     n_levels = MODELLED_LEVELS[product]
+    seconds = RELEASE_SECONDS.get(product, 60)
     sounding_plan = build_release_plan(obs, n_levels=n_levels,
                                        footprint_diameter_km=site.footprint_km,
-                                       box_degrees=release_boxes(obs))  # fmt: skip
+                                       box_degrees=release_boxes(obs),
+                                       release_seconds=seconds)  # fmt: skip
     plan, members = grouped_release_plan(obs, site, n_levels,
-                                         particle_rates=PARTICLE_RATES[product])  # fmt: skip
-    settings = run_settings(site, run_folder, day, threads, test)
+                                         particle_rates=PARTICLE_RATES[product],
+                                         release_seconds=seconds)  # fmt: skip
+    settings = run_settings(site, run_folder, day, threads, test, ukv)
     qos = "debug" if test else "standard"
 
     # The met-only run: model surface pressure at each sounding.
@@ -306,9 +387,15 @@ def prepare_day(product, site, day, month_folder, threads=THREADS, test=False):
     soundings = release_met_soundings(sounding_plan)
     soundings.to_csv(folder / "soundings.csv", index=False)
     sp_settings = surface_pressure_settings(settings, folder / "output")
+    write_met_definition(sp_settings)  # reduced global definition for UKV runs (D32)
     (folder / "input.txt").write_text(surface_pressure_input_text(soundings, sp_settings))
+    # UKV (D32) reads hourly 1.5 km met: more memory and time until measured (provisional).
+    if ukv:
+        sp_time, sp_memory, main_memory = "02:00:00", "32G", "96G"
+    else:
+        sp_time, sp_memory, main_memory = "00:30:00", "8G", "32G"
     write_job_script(folder / "job.sbatch", folder, folder / "input.txt", threads=1, qos=qos,
-                     time="00:30:00", memory="8G",
+                     time=sp_time, memory=sp_memory,
                      job_name=f"{site.name}_{day:%Y%m%d}_ps")  # fmt: skip
 
     # The main job: write the NAME input from the surface pressure, then run NAME.
@@ -319,7 +406,7 @@ def prepare_day(product, site, day, month_folder, threads=THREADS, test=False):
     )
     qos, time = ("debug", "00:30:00") if test else ("high", "12:00:00")
     write_job_script(run_folder / "job.sbatch", run_folder, run_folder / "input.txt",
-                     threads=threads, qos=qos, time=time, memory="32G",
+                     threads=threads, qos=qos, time=time, memory=main_memory,
                      job_name=f"{site.name}_{day:%Y%m%d}", before_name=write_main,
                      name_dir=PATCHED_NAME_DIR)  # fmt: skip
     timing = run_timing(plan, settings)  # unaffected by the pressures
@@ -357,6 +444,9 @@ def write_main_input(run_folder):
         sounding's column weight (``releases.check_modelled_levels``, D21).
     """
     run_folder = Path(run_folder)
+    # The code that writes the NAME input (D30): it runs when the job starts, not when prepared.
+    version = json.dumps(code_version(), indent=2) + "\n"
+    (run_folder / "code_version.json").write_text(version)
     info = json.loads((run_folder / "day.json").read_text())
     site = SITES[info["site"]]
     day = pd.Timestamp(info["day"])
@@ -368,27 +458,47 @@ def write_main_input(run_folder):
                             dtype={"sounding_id": str})  # fmt: skip
     model = read_surface_pressure(folder / "output", soundings)
     surface = surface_pressure_table(obs, model)
-    surface.to_csv(run_folder / "surface_pressure.csv", index=False)
 
+    # Where each sounding's release layers start: the model ground (D19), or for a ground-based
+    # instrument its own measured pressure unless that is below the model ground (D31).
+    surface["release_surface_hpa"] = release_surface_hpa(
+        surface["retrieval_hpa"], surface["model_hpa"], site.ground_based
+    )
+    surface["level0_above_model_ground_m"] = height_above_model_ground_m(
+        surface["retrieval_hpa"], surface["model_hpa"]
+    )
+    surface.to_csv(run_folder / "surface_pressure.csv", index=False)
     levels = obs["pressure_levels"].values
-    scaled = np.array([scale_to_model_surface(levels[p], surface["model_hpa"].iloc[p])
+    scaled = np.array([scale_to_model_surface(levels[p], surface["release_surface_hpa"].iloc[p])
                        for p in range(len(surface))])  # fmt: skip
     n_levels = MODELLED_LEVELS[info["product"]]
     check_modelled_levels(obs, scaled, surface["domain_top_hpa"].to_numpy(), n_levels)
     rates = PARTICLE_RATES[info["product"]]
+    seconds = RELEASE_SECONDS.get(info["product"], 60)
     plan, members = grouped_release_plan(obs, site, n_levels, pressure_levels_hpa=scaled,
-                                         particle_rates=rates)  # fmt: skip
+                                         particle_rates=rates, release_seconds=seconds)  # fmt: skip
     members.to_csv(run_folder / "release_groups.csv", index=False)
     plan.to_csv(run_folder / "release_plan.csv", index=False)
-    settings = run_settings(site, run_folder, day, info["threads"], info["test"])
-    write_name_input(run_folder / "input.txt", plan, settings)
+    settings = run_settings(site, run_folder, day, info["threads"], info["test"],
+                            info.get("ukv", False))  # fmt: skip
+    weights = species = None
+    if info["product"] in COLUMN_GASES:
+        # One NAME species per sounding and gas (D33): the releases emit them at the soundings'
+        # weights; species.csv names them for processing.
+        weights = column_weights_table(obs, members, n_levels, COLUMN_GASES[info["product"]])
+        species = column_species(weights)
+        weights.to_csv(run_folder / "column_weights.csv", index=False)
+        species.to_csv(run_folder / "species.csv", index=False)
+    write_name_input(run_folder / "input.txt", plan, settings, weights, species)
     print(f"{run_folder}: {len(surface)} soundings in {members['release_group'].nunique()} release "
           f"groups, {len(plan)} releases; model/retrieval surface pressure "
           f"{surface['ratio'].min():.4f}-{surface['ratio'].max():.4f}")  # fmt: skip
     return plan
 
 
-def prepare_month(product, site_name, month, work, threads=THREADS, test=False, days=None):
+def prepare_month(
+    product, site_name, month, work, threads=THREADS, test=False, days=None, ukv=False
+):
     """Prepare every day of ``month`` ("YYYY-MM"), or only ``days`` (dates in the month).
 
     Creates ``work/<site>_<product>_<YYYYMM>/`` with the day folders, ``summary.csv``,
@@ -401,6 +511,8 @@ def prepare_month(product, site_name, month, work, threads=THREADS, test=False, 
         work: parent folder for the month folder (scratch).
         threads, test: as ``prepare_day``.
         days: optional list of dates in the month.
+        ukv: nest UKV met inside the global met (D32): month folder name ends in ``_UKV``, and
+            a second restore job (``restore_met_ukv.sbatch``) restores the UKV met.
 
     Returns:
         The summary table (DataFrame, as summary.csv).
@@ -412,6 +524,8 @@ def prepare_month(product, site_name, month, work, threads=THREADS, test=False, 
     site = SITES[site_name]
     month = pd.Period(month, freq="M")
     month_folder = Path(work) / f"{site.name}_{product.replace(' ', '_')}_{month:%Y%m}"
+    if ukv:
+        month_folder = month_folder.with_name(month_folder.name + "_UKV")
     if month_folder.exists():
         raise SystemExit(f"{month_folder} already exists; choose a new folder")
     month_folder.mkdir(parents=True)
@@ -422,7 +536,7 @@ def prepare_month(product, site_name, month, work, threads=THREADS, test=False, 
         if not chosen.isin(all_days).all():
             raise ValueError(f"Days {list(days)} are not all in {month}")
         all_days = chosen
-    rows = [prepare_day(product, site, day, month_folder, threads, test) for day in all_days]
+    rows = [prepare_day(product, site, day, month_folder, threads, test, ukv) for day in all_days]
     summary = pd.DataFrame(rows)
     summary.to_csv(month_folder / "summary.csv", index=False)
     prepared = summary[summary["status"] == "prepared"]
@@ -451,6 +565,22 @@ def prepare_month(product, site_name, month, work, threads=THREADS, test=False, 
         "restore=$(sbatch --parsable restore_met.sbatch)",
         'echo "met restore: job $restore"',
     ]
+    if ukv:
+        # The UKV met of the same period, in its own folder; the runs wait for both restores.
+        ukv_version = ukv_version_for_period(prepared["met_start"].min(), prepared["met_end"].max())
+        write_met_restore_job(
+            month_folder / "restore_met_ukv.sbatch",
+            month_folder,
+            ukv_version.name,
+            prepared["met_start"].min(),
+            prepared["met_end"].max(),
+            MET_ROOT / ukv_version.name,
+        )
+        lines += [
+            "restore_ukv=$(sbatch --parsable restore_met_ukv.sbatch)",
+            'echo "UKV met restore: job $restore_ukv"',
+            "restore=$restore:$restore_ukv",
+        ]
     for day in prepared["day"]:
         folder = pd.Timestamp(day).strftime("%Y%m%d")
         lines += [
@@ -472,4 +602,5 @@ if __name__ == "__main__":
     else:
         days = [a.removeprefix("--days=") for a in sys.argv[1:] if a.startswith("--days=")]
         prepare_month(*args[:4], test="--test" in sys.argv[1:],
-                      days=days[0].split(",") if days else None)  # fmt: skip
+                      days=days[0].split(",") if days else None,
+                      ukv="--ukv" in sys.argv[1:])  # fmt: skip

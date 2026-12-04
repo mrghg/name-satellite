@@ -74,7 +74,7 @@ Dispersion Domain, No, Lat-Long, -96.329, -19.449, -64.981, 27.557, No, m agl, 2
 ## Sources
 - Cuboid sources in Lat-Long × Pa: `Shape Cuboid, H-Coord Lat-Long, Z-Coord Pa`, `dX/dY` full
   widths in degrees, `dZ` full thickness in Pa, `dH-Metres? No, dZ-Metres? No`.
-- `# Particles` as a rate, e.g. `30/sec`; the docs call it a lower limit, released uniformly
+- `# Particles` as a rate per second, minute or hour (`30/sec`, `30/min`, `1/hr`); the docs call it a lower limit, released uniformly
   through each sync interval (A01 §1.5.4.2). The number actually released by a 60-s source is not
   always 60 × rate + 1 (1,801 at 30/s, 181 at 3/s, but 600 at 10/s): count particles from the
   output, don't compute them.

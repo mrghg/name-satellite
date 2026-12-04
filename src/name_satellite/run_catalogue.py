@@ -52,6 +52,8 @@ PROJECTS = {
     "(docs/glide-reference-runs.md)",
     "name-satellite-future": "Satellite footprints with the experimental future method "
     "(docs/future/)",
+    "name-em27": "Column footprints for the UK EM27/SUN ground-based network (D31, "
+    "docs/workflow.md)",
 }
 # Folders inside a project that are not campaigns (path relative to ROOT: why).
 NOT_CAMPAIGNS = {

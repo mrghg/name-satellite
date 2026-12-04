@@ -84,6 +84,45 @@ def scale_to_model_surface(pressure_levels_hpa, model_surface_pressure_hpa):
     return p * (model_surface_pressure_hpa / p[0])
 
 
+# Scale height used only to report heights from pressure ratios (km; R T / g at about 273 K).
+SCALE_HEIGHT_KM = 8.0
+
+
+def release_surface_hpa(retrieval_hpa, model_hpa, ground_based):
+    """Pressure (hPa) the lowest release layer starts at, per sounding (D19; D31).
+
+    Satellite soundings (``ground_based`` False): the model's surface pressure (D19): the
+    retrieval's column starts at the Earth's surface, so it starts at the model ground.
+
+    Ground-based instruments: the column starts at the instrument, whose pressure is measured
+    (level 0). It is used as it is when the instrument is above the model ground (measured
+    pressure lower than the model's surface pressure), so the air between the model ground and
+    the instrument is left out; when the instrument is below the model ground (smoothed model
+    terrain higher than a valley site) the layers start at the model ground, as D19, since NAME
+    cannot release below it. That is min(retrieval, model).
+
+    Args:
+        retrieval_hpa, model_hpa: level-0 and model surface pressures (hPa), arrays.
+        ground_based: as ``domains.Site.ground_based``.
+
+    Returns:
+        Array (hPa). Each sounding's levels are then scaled to start there
+        (``scale_to_model_surface``), keeping each layer's fraction of the column.
+    """
+    retrieval_hpa = np.asarray(retrieval_hpa, dtype=float)
+    model_hpa = np.asarray(model_hpa, dtype=float)
+    if ground_based:
+        return np.minimum(retrieval_hpa, model_hpa)
+    return model_hpa
+
+
+def height_above_model_ground_m(retrieval_hpa, model_hpa):
+    """Approximate height (m) of the retrieval's level 0 above the model ground, from the
+    pressure ratio with SCALE_HEIGHT_KM (negative: below it). For reports only."""
+    ratio = np.asarray(model_hpa, dtype=float) / np.asarray(retrieval_hpa, dtype=float)
+    return 1000.0 * SCALE_HEIGHT_KM * np.log(ratio)
+
+
 def layer_boundaries_hpa(pressure_levels_hpa, surface_pressure_hpa=None):
     """Pressure boundaries (hPa) of the release layers for ONE sounding.
 
@@ -140,7 +179,9 @@ def release_layers_pa(pressure_levels_hpa, surface_pressure_hpa=None):
 # (20 km agl top): 16 for the University of Leicester GOSAT-1 v10.0 and GOSAT-2 v2.0 retrievals
 # (layer 16's top, about 65 hPa, is ~1 km below the domain top over Brazil). Levels above use the
 # retrieval's prior in the inversion (Ganesan et al. 2017). The legacy runs released 17 (X10).
-MODELLED_LEVELS = {"GOSAT-1 v10.0": 16, "GOSAT-2 v2.0": 16}
+# EM27/SUN (``em27``, D31): its 20 levels are made so that levels 0-15 run from the surface to
+# 100 hPa (layer top ~70 hPa, ~18 km above the UK sites).
+MODELLED_LEVELS = {"GOSAT-1 v10.0": 16, "GOSAT-2 v2.0": 16, "EM27 PROFFAST v2.4": 16}
 # Safety net for other retrievals: the modelled levels must carry at least this much of each
 # sounding's column weight (pressure weight x averaging kernel). Jan 2013 GOSAT-1 v10: min 0.884,
 # median 0.929; GOSAT-2 1 Jan 2020: min 0.887.
@@ -194,7 +235,16 @@ def check_modelled_levels(obs, scaled_levels_hpa, domain_top_hpa, n_levels,
 PARTICLE_RATES = {
     "GOSAT-1 v10.0": (30,) * 13 + (10, 3, 3),
     "GOSAT-2 v2.0": (30,) * 13 + (10, 3, 3),
+    # EM27 (D31): its 16 layers carry nearly equal shares of the column (~6% each, up to 100 hPa),
+    # unlike GOSAT's thin upper levels, so every level gets the 1,800 particles of a GOSAT 30/s
+    # level: 30 per minute over the hour-long release (RELEASE_SECONDS).
+    "EM27 PROFFAST v2.4": (0.5,) * 16,
 }
+
+# Length of each release (s) per product; 60 s (legacy) when not listed. EM27 soundings are
+# hourly means, so each releases over its whole clock hour (D31; a known approximation when the
+# instrument measured for only part of the hour).
+RELEASE_SECONDS = {"EM27 PROFFAST v2.4": 3600}
 
 
 def particles_per_second(level_number, level_split=12, low_rate=30, high_rate=3):
@@ -306,8 +356,9 @@ def build_release_plan(
     if particle_rates is None:
         rates = [particles_per_second(level, level_split) for level in range(1, n_levels + 1)]
     else:
-        rates = [int(rate) for rate in particle_rates]
-        if len(rates) != n_levels or min(rates) < 1:
+        # Whole rates stay integers (GOSAT); EM27's hour-long releases use 0.5/s (30 per minute).
+        rates = [int(r) if float(r).is_integer() else float(r) for r in particle_rates]
+        if len(rates) != n_levels or min(rates) <= 0:
             raise ValueError(f"Need {n_levels} positive particle rates; got {particle_rates}")
     rows = []
     for p in range(n_points):
@@ -341,3 +392,53 @@ def build_release_plan(
                 row[id_name] = str(point_ids[p])
             rows.append(row)
     return pd.DataFrame(rows)
+
+
+# Products whose columns are written one NAME species per sounding and gas (D33): each release
+# emits, for every sounding in its release group and every gas, a species at that sounding's
+# weight (pressure weight x the gas's averaging kernel) for the release's level, and NAME outputs
+# each column footprint directly. Other products keep one field request per release.
+COLUMN_GASES = {"EM27 PROFFAST v2.4": ("ch4", "co2", "co")}
+
+
+def column_weights_table(obs, members, n_levels, gases):
+    """Weights of every sounding's modelled levels, per gas: the source strengths of D33.
+
+    Args:
+        obs: observation Dataset (``pressure_weights`` and ``x<gas>_averaging_kernel``).
+        members: sounding -> release group (``release_groups.csv``).
+        n_levels: modelled levels (``MODELLED_LEVELS``).
+        gases: e.g. ("ch4", "co2", "co").
+
+    Returns:
+        DataFrame with columns sounding_id, release_group, gas, level_number, weight
+        (pressure weight x averaging kernel, dimensionless), in obs order.
+
+    Raises:
+        ValueError if a weight is missing or negative (NAME needs a source strength >= 0).
+    """
+    group_of = members.set_index("sounding_id")["release_group"]
+    ids = [str(s) for s in obs["sounding_id"].values]
+    rows = []
+    for gas in gases:
+        weight = (obs["pressure_weights"].values[:, :n_levels]
+                  * obs[f"x{gas}_averaging_kernel"].values[:, :n_levels]).astype(float)  # fmt: skip
+        if not np.isfinite(weight).all() or (weight < 0).any():
+            raise ValueError(f"Missing or negative {gas} column weights in the modelled levels")
+        for s, sounding in enumerate(ids):
+            for level in range(1, n_levels + 1):
+                rows.append((sounding, group_of[sounding], gas, level, weight[s, level - 1]))
+    return pd.DataFrame(rows, columns=["sounding_id", "release_group", "gas", "level_number",
+                                       "weight"])  # fmt: skip
+
+
+def column_species(weights):
+    """NAME species name of each (sounding, gas): ``C<n>_<GAS>``, soundings numbered in order of
+    first appearance. Returns a DataFrame (sounding_id, gas, species)."""
+    soundings = list(dict.fromkeys(weights["sounding_id"]))
+    number = {s: k for k, s in enumerate(soundings, start=1)}
+    pairs = weights[["sounding_id", "gas"]].drop_duplicates().reset_index(drop=True)
+    names = []
+    for sounding, gas in zip(pairs["sounding_id"], pairs["gas"], strict=True):
+        names.append(f"C{number[sounding]}_X{gas.upper()}")
+    return pairs.assign(species=names)

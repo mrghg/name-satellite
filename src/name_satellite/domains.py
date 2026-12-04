@@ -45,6 +45,12 @@ class Site:
             cell of that size (degrees); None = every sounding has its own releases.
         release_group_seconds: members of a group are within this many seconds of its first
             sounding (default 60: times are whole minutes rounded down, X22).
+        em27_code: for a ground-based EM27/SUN site, its code in the file names (``em27``);
+            None for satellite sites.
+        ground_based: the column starts at an instrument (on the ground, a roof or a hill),
+            not at the Earth's surface. Its release layers then start at the instrument's
+            measured pressure, unless that is below the model ground (D31;
+            ``releases.release_surface_hpa``).
     """
 
     name: str
@@ -55,6 +61,8 @@ class Site:
     footprint_km: float = 10.5
     release_cell: object = "grid"
     release_group_seconds: float = 60.0
+    em27_code: str | None = None
+    ground_based: bool = False
 
 
 # South America: output grid of the 2019 mixing-ratio run (legacy input file
@@ -83,4 +91,51 @@ GOSAT_BRAZIL = Site(
     bin_size=None,
 )
 
-SITES = {site.name: site for site in (GOSAT_BRAZIL,)}
+# Europe: the ACRG EUROPE output grid of the legacy site runs (NAME_scripts
+# inputs/DomainDefn/EUROPE.txt: 391 x 293 cells of 0.352 x 0.234 degrees, first cell centre
+# -97.9, 10.729), as in the group's EUROPE footprint files. Dispersion domain: the grid's outer
+# edges (half a cell beyond the outer centres), as the legacy satellite script computes it when
+# none is given (NAME_scripts satellite/BackRuns_satellite.scr); top 20 km agl as SOUTHAMERICA.
+EUROPE = Domain(
+    name="EUROPE",
+    grid=OutputGrid(nx=391, ny=293, dx=0.352, dy=0.234, x_min=-97.9, y_min=10.729),
+    dispersion=DispersionDomain(
+        x_min=-98.076, x_max=39.556, y_min=10.612, y_max=79.174, z_max_m_agl=20000.0
+    ),
+)
+
+
+def em27_site(code, lat, lon):
+    """An EM27/SUN site (D31): soundings within 0.01 degrees of the instrument, released from a
+    1 km box (legacy TCCON ``coord_bin`` 0.01 degrees), in the EUROPE domain. Hourly soundings
+    never share releases (they are an hour apart; release_group_seconds 60)."""
+    return Site(
+        name=f"EM27-{code}",
+        domain=EUROPE,
+        lat_bounds=(lat - 0.01, lat + 0.01),
+        lon_bounds=(lon - 0.01, lon + 0.01),
+        footprint_km=1.0,
+        em27_code=code,
+        ground_based=True,
+    )
+
+
+# UK EM27/SUN network (NCEO / University of Leicester; files under em27.EM27_ROOT). Positions
+# from the files (latitude, longitude; the same in every file of a site, checked 1 Dec 2026).
+EM27_SITES = tuple(
+    em27_site(code, lat, lon)
+    for code, lat, lon in (
+        ("BEL", 54.585, -5.939),
+        ("BIR", 52.452, -1.933),
+        ("CAR", 51.486, -3.183),
+        ("GUE", 49.457, -2.540),
+        ("HAR", 51.572, -1.315),
+        ("LEI", 52.656, -1.130),
+        ("NEW", 54.977, -1.607),
+        ("UCL", 51.522, -0.135),
+        ("WEY", 52.951, 1.123),
+        ("YOR", 53.948, -1.046),
+    )
+)
+
+SITES = {site.name: site for site in (GOSAT_BRAZIL, *EM27_SITES)}

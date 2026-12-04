@@ -95,6 +95,7 @@ under `/work/scratch-pw5/$USER/name-satellite` unless `NAME_SATELLITE_SCRATCH` /
 
 ```
 src/name_satellite/              the package: every module the new runs use (prepare -> NAME -> processing)
+                                 (em27.py and legacy_output.py: ground-based EM27/SUN columns, D31)
 src/name_satellite/validation/   not needed for new runs: reproducing the legacy pipeline (legacy_files,
                                  legacy_pipeline, boundary_histograms, column), the reference-data
                                  registry (refdata) and the measures for comparing runs (compare)

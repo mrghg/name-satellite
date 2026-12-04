@@ -186,6 +186,31 @@ import `future`, and the legacy validation tests keep passing.
 - ☐ Output options to scope: footprints for upper layers (mass conservation), time-resolved
   footprints.
 
+## Ground-based EM27/SUN columns (D31)
+- ☑ Reader (`em27.py`): hourly soundings for XCH4, XCO2, XCO on the 20-level layout; EM27 sites
+  in the EUROPE domain (`domains.py`); `prepare` reads EM27 days; per-species processing; legacy
+  layout files (`legacy_output.py`).
+- ☑ First test: Weybourne, May 2025 (Mk11 met; 22 days, 138 hourly soundings; 1-minute releases,
+  global met, one field per release): every run completed (2.3-5.4 h on 4 threads, at most
+  16.1 GB). Superseded by D31 (hourly releases), D32 and D33; its files were deleted on
+  4 Dec 2026. Kept: the 12 May UKV column-species run (campaign
+  `EM27-WEY_20250512_ukv-species-test-2026-12-02`).
+- ☑ Releases over the whole clock hour (D31, amended 2 Dec 2026): written and tested.
+- ☐ Weybourne May 2025 again with hourly releases, UKV and column species.
+- ◐ UKV nested in global met (D32, `prepare --ukv`): written and tested (stock NAME, global
+  partitions 2, 5, 6, 9). First attempt (12 May 2025) stopped at NAME's limit of 20 met
+  definitions, which led to D32. Next: one Weybourne day global vs UKV (cost, surface pressure,
+  footprints), then rerun the month.
+- ◐ Column species (D33): one species per sounding and gas, written and tested; 12 May 2025 at
+  Weybourne matches the per-release runs to text precision with global and UKV met; particle
+  loop 14% (global) and 52% (UKV) shorter; met reading dominates EM27 runs.
+- ◐ UKV (D32) on 12 May 2025: runs cleanly on stock NAME; 2 h 54 min and 20.6 GB (species), about
+  the global run's cost on the same node. Totals within -6 to +14% of global met, near-site
+  footprints 0.6-1.3x. Open: UKV boundary layer 46-109 m at Weybourne (global 154-269 m) and
+  model ground ~30 m below the instrument (global 6-7 m): check UKV land/sea mask and orography.
+- ☐ The other nine sites and months; Mk12 (2026) once its memory is measured (see above).
+- ☐ The D23 (sounding-keyed) layout for EM27, when the inversion reads it.
+
 ## Run catalogue (D30)
 - ☑ `campaign.yaml` per campaign folder, generated index (`docs/run-catalogue.yaml`, `docs/runs.md`),
   GLIDE and future-method campaigns back-filled (code versions before 1 Dec 2026 approximate).

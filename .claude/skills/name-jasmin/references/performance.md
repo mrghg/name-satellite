@@ -79,6 +79,12 @@ Settings: no side boundaries, 20 km top, deep convection `New`, near-source sche
   storage is larger than any contention at this scale.
 - Sizing runs from these numbers: `docs/future/run-sizing.md` in the name-satellite repository.
 
+## Run time varies by node (2 Dec 2026)
+- The same EM27 day (Weybourne, 12 May 2025, 30-day back-run) spent 12,970 s outside the particle
+  loop (mostly met reading) on host1162 and 7,355 s on host1023 with global Mk11 met; with UKV
+  32,430 s against 8,732 s. host1162 was also the slowest node in the Nov 2026 profiling. Compare
+  run times only within one node, or over several runs.
+
 ## Memory
 - Bounded domain: 3.8 GB (1 h travel) to 5.0–5.4 GB (30 days).
 - **No side boundaries adds a fixed ~5.6 GB** (9.4 GB), present from the start and not growing as

@@ -4,6 +4,7 @@ root: /gws/ssde/j25b/acrg/mattrigby
 projects:
   glide-reference-runs: NAME reference runs for the GLIDE model comparison (docs/glide-reference-runs.md)
   name-satellite-future: Satellite footprints with the experimental future method (docs/future/)
+  name-em27: Column footprints for the UK EM27/SUN ground-based network (D31, docs/workflow.md)
 campaigns:
 - id: check10-2026-11-16
   project: glide-reference-runs
@@ -106,6 +107,41 @@ campaigns:
   - ../main-2026-11-16/run_record_NAME_main.yaml
   cited_in:
   - docs/glide-reference-runs.md
+- id: EM27-WEY_20250512_ukv-species-test-2026-12-02
+  project: name-em27
+  title: 'EM27/SUN Weybourne, 12 May 2025: UKV nested in global met, one species per column and gas'
+  purpose: Test UKV nesting on stock NAME 8.7.1 (D32) with column species (D33) and hourly releases (D31);
+    checked against a per-release run of the same day (same footprints to text precision).
+  status: complete
+  prepared: '2026-12-02'
+  finished: '2026-12-02'
+  code:
+    commit: 0717508
+    note: 'Approximate: run from branch species before 0717508 was committed (the same code, uncommitted);
+      code_version.json in the day folder records it.'
+  config:
+    method: EM27 hourly soundings, column species (XCH4, XCO2, XCO), releases over the whole hour (D31,
+      D33)
+    met: UM1p5km_Mk4PT (UKV) nested in UMG_Mk11PT partitions 2, 5, 6, 9 (D32)
+    name_build: NAME 8.7.1, patched (fate records); surface-pressure run stock 8.7.1
+    domain: EUROPE
+    options:
+      threads: 4
+      max_travel_days: 30
+      sync_minutes: 6
+      modelled_levels: 16
+      particles: 30/min per level over the hour
+  outputs:
+  - EM27-WEY_EM27_PROFFAST_v2.4_202505_UKV
+  raw: 'in the campaign folder (EM27-WEY_EM27_PROFFAST_v2.4_202505_UKV/20250512: NAME input, output, species.csv,
+    column_weights.csv)'
+  raw_status: in-campaign-folder
+  cited_in:
+  - docs/decisions.md (D32, D33)
+  - docs/plan.md
+  notes: 'Job 10368412: 2 h 54 min on 4 threads, 20.6 GB, no NAME errors. Moved from scratch (em27_species_test_20261202)
+    on 4 Dec 2026. UKV gives a 46-109 m boundary layer at the release (global 154-269 m) and a model ground
+    ~30 m below the instrument: to check.'
 - id: GOSAT-BRAZIL_GOSAT-1_v10.0_201301_10day-2026-11-26
   project: name-satellite-future
   title: 'GOSAT-BRAZIL, GOSAT-1 v10.0, January 2013: first month with the future method'

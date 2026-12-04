@@ -281,8 +281,11 @@ def read_release_met(output_folder, soundings, quantities=QUANTITIES):
                 printed = columns.loc[of_request, "z"].map(_printed_pressure)
                 distance = (printed - s.z_pa).abs()
                 column = distance.idxmin()
-                # 7 significant figures: within 0.05 Pa; no other level that close.
-                if distance.min() > 0.06 or (distance < 0.06).sum() > 1:
+                # 7 significant figures: within 0.05 Pa; no other level that close, unless it is
+                # printed identically: then it is the same point (same place and time, pressures
+                # within 0.1 Pa), e.g. two EM27 hours with almost equal surface pressure.
+                close = printed[distance < 0.06]
+                if distance.min() > 0.06 or len(set(close)) > 1:
                     raise ValueError(f"{s.sounding}: can't identify level {s.z_pa} Pa")
             row[name] = values.loc[s.sounding, column]
         results.append(row)
