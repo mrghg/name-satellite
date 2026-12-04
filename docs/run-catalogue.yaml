@@ -132,6 +132,10 @@ campaigns:
       modelled_levels: 16
       particles: 30/min per level over the hour
   outputs:
+  - footprints/EM27-WEY-XCH4-column_EUROPE_202505.nc
+  - footprints/EM27-WEY-XCO2-column_EUROPE_202505.nc
+  - footprints/EM27-WEY-XCO-column_EUROPE_202505.nc
+  - obs/EM27-WEY
   - EM27-WEY_EM27_PROFFAST_v2.4_202505_UKV
   raw: 'in the campaign folder (EM27-WEY_EM27_PROFFAST_v2.4_202505_UKV/20250512: NAME input, output, species.csv,
     column_weights.csv)'
@@ -141,7 +145,8 @@ campaigns:
   - docs/plan.md
   notes: 'Job 10368412: 2 h 54 min on 4 threads, 20.6 GB, no NAME errors. Moved from scratch (em27_species_test_20261202)
     on 4 Dec 2026. UKV gives a 46-109 m boundary layer at the release (global 154-269 m) and a model ground
-    ~30 m below the instrument: to check.'
+    ~30 m below the instrument: to check. Legacy-layout files written 4 Dec 2026 (legacy_output, branch
+    fix-ukv-met-attr: met attribute names the nested UKV).'
 - id: GOSAT-BRAZIL_GOSAT-1_v10.0_201301_10day-2026-11-26
   project: name-satellite-future
   title: 'GOSAT-BRAZIL, GOSAT-1 v10.0, January 2013: first month with the future method'
@@ -258,4 +263,37 @@ campaigns:
   cited_in:
   - docs/decisions.md (D28)
   - docs/future/run-sizing.md
+  - dev/notes/name-behaviour.md
+- id: GOSAT-BRAZIL_GOSAT-1_v10.0_20130107_trajectories-2026-12-04
+  project: name-satellite-future
+  title: 'GOSAT-BRAZIL, GOSAT-1 v10.0, 7 Jan 2013: species layout with hourly trajectories (63 particles
+    per release)'
+  purpose: First run with the optional trajectory output (docs/future/trajectories.md), hourly positions
+    of the first 63 particles of every release (~1,000 per sounding column) beside the usual footprints;
+    checks size, run cost and the representativeness of the sample. Also the first whole day in the species
+    layout (D28).
+  status: in-progress
+  prepared: '2026-12-04'
+  code:
+    commit: aa1af062643a5c4cbcecd11fb911be652022e717
+    note: 'Branch future-trajectories, not yet committed: run with uncommitted changes to src/name_satellite/future/{setup,processing,trajectories}.py
+      (each run folder has code_version.json). Update when committed.'
+  config:
+    method: future method, species layout, trajectories (k = 63 per release, hourly)
+    met: UMG_Mk6PT
+    name_build: NAME 8.7.1, patched (fate records, 1,000 grids)
+    options:
+      threads: 2
+      max_age_hours: 240
+      deep_convection: New
+      near_source_hours: 1.0
+      output_grids: nested
+      trajectory_particles_per_release: 63
+      trajectory_interval_hours: 1
+  outputs: []
+  raw: /work/scratch-pw5/mattrigby/name-satellite/trajectories_day_20261204/GOSAT-BRAZIL_GOSAT-1_v10.0_201301_future/
+    (1-h smoke tests in trajectories_smoke_20261204/ and trajectories_smoke2_20261204/)
+  raw_status: on-scratch
+  cited_in:
+  - docs/future/trajectories.md
   - dev/notes/name-behaviour.md

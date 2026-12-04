@@ -265,6 +265,17 @@ def timer_block(settings):
     return f"Timer Options:\nUse Timers?, Summary Only?\n{use}, Yes\n"
 
 
+def met_description(settings):
+    """The run's met for file attributes, e.g. "UMG_Mk11PT", or with UKV (D32)
+    "UM1p5km_Mk4PT nested in UMG_Mk11PT (partitions 2, 5, 6, 9)"."""
+    text = settings.met_version.name
+    if settings.global_partitions is not None:
+        text += f" (partitions {', '.join(str(p) for p in settings.global_partitions)})"
+    if settings.nested_met_version is not None:
+        text = f"{settings.nested_met_version.name} nested in {text}"
+    return text
+
+
 def global_definition_path(settings):
     """The global met definition file the run reads: NAME's own, or the reduced one written
     beside the input (``settings.global_partitions``, D32)."""

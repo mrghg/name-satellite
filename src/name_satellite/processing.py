@@ -68,6 +68,7 @@ import xarray as xr
 
 from name_satellite.domains import SITES
 from name_satellite.footprints import footprint_from_mixing_ratio, grid_cell_area_m2
+from name_satellite.name_input import met_description
 from name_satellite.name_output import (
     drop_repeated_fate_records,
     read_fields_folder,
@@ -532,7 +533,7 @@ def process_day(day_folder, allow_test=False, kernel_variable="xch4_averaging_ke
             "max_level": n_levels,
             "particles_per_second": ", ".join(str(r) for r in rates),
             "model_version": f"{day['name_version']}, ACRG fate-record patch (X20)",
-            "met": day["settings"].met_version.name,
+            "met": met_description(day["settings"]),
             "max_travel_hours": day["settings"].max_age_hours,
             "integration_window": day["settings"].integration,
             "random_seed": day["settings"].random_seed,
