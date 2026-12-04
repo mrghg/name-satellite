@@ -199,7 +199,9 @@ import `future`, and the legacy validation tests keep passing.
   future − improved +2.1 ppb (−1.9 to +6.2). January, future − legacy simulated: +0.1 ppb
   (−7.0 to +6.9). The future / improved scatter is deep convection: 13 Jan, future set-up with
   it on / off, enhancement ratio median 1.01 (10–90%: 0.86–2.57), 0.99 within 300 km
-  (`explain_mole_fraction_differences.py`). ☐ Sample the field at the exit / end times (needs a field covering the
+  (`explain_mole_fraction_differences.py`). ◐ Being redone cleanly: five set-ups on one day,
+  one change at a time ([method-comparison.md](method-comparison.md); runs submitted
+  2026-12-04). ☐ Sample the field at the exit / end times (needs a field covering the
   soundings' period).
 
 ## Ground-based EM27/SUN columns (D31)

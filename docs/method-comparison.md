@@ -49,5 +49,9 @@ the particles left or ended (`background.py`).
 
 ## Status
 
-* 4 Dec 2026: code and smoke test (1-hour travel, all five set-ups) on branch
-  `method-comparison`.
+* 4 Dec 2026: code and smoke test (1-hour travel, all five set-ups; every set-up processes) on
+  branch `method-comparison`. Full runs submitted (campaign
+  `GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_method-comparison-2026-12-04`, raw runs in
+  `/work/scratch-pw5/$USER/name-satellite/method_comparison_20261204/`).
+* Next: process A-C (`processing`) and D-E (`future.processing`) into the campaign folder; the
+  comparison script, once the CAMS field for Dec 2012 - Jan 2013 is in.

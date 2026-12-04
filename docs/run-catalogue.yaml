@@ -191,6 +191,39 @@ campaigns:
   notes: 46 soundings in 22 release groups. Checks at processing (records/slurm-322988.out) - fates sum
     to the column weight within 3e-5 for every sounding. Footprint file copied from scratch on 2026-12-04
     (sha256 329d3e2f318538aced92a1d1dfba4e72fff2268b13b610f0afe3e9e625f0f15f).
+- id: GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_method-comparison-2026-12-04
+  project: name-satellite
+  title: 'GOSAT-BRAZIL, GOSAT-1 v10.0, 1 Jan 2013: legacy, improved and future set-ups, one change at
+    a time (runs A-E)'
+  purpose: Clean comparison of the methods for the simulated-mole-fraction slides (docs/method-comparison.md),
+    replacing the first comparison of runs made at different times. Same 46 soundings, one code version,
+    fixed seed; A legacy levels (17, X9, 19 km top), B improved, C B + deep convection New, D future method
+    30 days, E future method 10 days.
+  status: in-progress
+  prepared: '2026-12-04'
+  code:
+    commit: 8677871da767d8b30fbb22f5297e67ee7a98ef76
+    note: Branch method-comparison (stacked on mole-fractions); prepared by dev/scripts/method_comparison/prepare_runs.py.
+      Each run folder also has code_version.json from its main job.
+  config:
+    method: A legacy levels (prepare --legacy-levels), B improved (D19-D24), C B + --deep-convection=New,
+      D future.Options(max_age_hours=720, threads=4), E future.Options(threads=4)
+    met: UMG_Mk6PT
+    name_build: NAME 8.7.1, patched (fate records, X20)
+    options:
+      random_seed: Fixed
+      day: '2013-01-01'
+      soundings: 46
+      release_groups: 22 (A-C), 23 (D, E; one group of three repeat exposures straddles a 0.1 degree cell
+        edge)
+      threads: 4 (all runs)
+      max_age_hours: 720 (A-D), 240 (E)
+  outputs: []
+  raw: /work/scratch-pw5/mattrigby/name-satellite/method_comparison_20261204/ (one folder per run A_legacy_setup
+    ... E_future_10d; runs.csv, submit_all.sh). 1-hour smoke test of the same set-ups in method_comparison_smoke_20261204/.
+  raw_status: on-scratch
+  cited_in:
+  - docs/method-comparison.md
 - id: GOSAT-BRAZIL_GOSAT-1_v10.0_201301_10day-2026-11-26
   project: name-satellite-future
   title: 'GOSAT-BRAZIL, GOSAT-1 v10.0, January 2013: first month with the future method'
@@ -316,13 +349,14 @@ campaigns:
     of the first 63 particles of every release (~1,000 per sounding column) beside the usual footprints;
     checks size, run cost and the representativeness of the sample. Also the first whole day in the species
     layout (D28).
-  status: in-progress
+  status: complete
   prepared: '2026-12-04'
   code:
     commit: aa1af062643a5c4cbcecd11fb911be652022e717
     note: Run with aa1af06 plus uncommitted changes to src/name_satellite/future/{__init__,setup,processing,trajectories}.py
       (each run folder has code_version.json); those changes are identical to commit be8143c (branch future-trajectories,
-      rebased on main 144968a).
+      rebased on main 144968a), which also processed the outputs. records/ holds the NAME timing and profile,
+      job scripts, code version and the sample check (dev/future/check_trajectory_sample.py).
   config:
     method: future method, species layout, trajectories (k = 63 per release, hourly)
     met: UMG_Mk6PT
@@ -335,7 +369,10 @@ campaigns:
       output_grids: nested
       trajectory_particles_per_release: 63
       trajectory_interval_hours: 1
-  outputs: []
+  outputs:
+  - footprints/GOSAT-BRAZIL_GOSAT-1_v10.0_201301_future.nc
+  - trajectories/GOSAT-BRAZIL_GOSAT-1_v10.0_201301_future_trajectories.nc
+  - records
   raw: /work/scratch-pw5/mattrigby/name-satellite/trajectories_day_20261204/GOSAT-BRAZIL_GOSAT-1_v10.0_201301_future/
     (1-h smoke tests in trajectories_smoke_20261204/ and trajectories_smoke2_20261204/)
   raw_status: on-scratch

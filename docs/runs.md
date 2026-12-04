@@ -25,6 +25,7 @@ Satellite footprints with the legacy-reproducing and improved workflow (docs/pla
 | Campaign | Prepared | Status | What | Code | Raw runs |
 |---|---|---|---|---|---|
 | `GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_testday-2026-11-12` | 2026-11-12 | complete | GOSAT-BRAZIL, GOSAT-1 v10.0, 1 Jan 2013: first full test day of the improved workflow | `ab124f3` | on-scratch |
+| `GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_method-comparison-2026-12-04` | 2026-12-04 | in-progress | GOSAT-BRAZIL, GOSAT-1 v10.0, 1 Jan 2013: legacy, improved and future set-ups, one change at a time (runs A-E) | `8677871da767d8b30fbb22f5297e67ee7a98ef76` | on-scratch |
 
 ## name-satellite-future
 
@@ -36,7 +37,7 @@ Satellite footprints with the experimental future method (docs/future/)
 | `profiling-2026-11-26` | 2026-11-26 | complete | Run-cost profiling on January 2013: split runs, threads, contention, multi-day, global grid only | `77fb651` | on-scratch |
 | `GOSAT-BRAZIL_GOSAT-1_v10.0_201308_test-2026-11-27` | 2026-11-27 | complete | GOSAT-BRAZIL, 14 and 15 Aug 2013: first part of each day on Mk7 met | `77fb651` | on-scratch |
 | `species-layout-test-2026-11-27` | 2026-11-27 | complete | One species per sounding vs one species per release: 7 Jan 2013 part 4 (1 h and 10 days) | `77fb651` | on-scratch |
-| `GOSAT-BRAZIL_GOSAT-1_v10.0_20130107_trajectories-2026-12-04` | 2026-12-04 | in-progress | GOSAT-BRAZIL, GOSAT-1 v10.0, 7 Jan 2013: species layout with hourly trajectories (63 particles per release) | `aa1af062643a5c4cbcecd11fb911be652022e717` | on-scratch |
+| `GOSAT-BRAZIL_GOSAT-1_v10.0_20130107_trajectories-2026-12-04` | 2026-12-04 | complete | GOSAT-BRAZIL, GOSAT-1 v10.0, 7 Jan 2013: species layout with hourly trajectories (63 particles per release) | `aa1af062643a5c4cbcecd11fb911be652022e717` | on-scratch |
 
 ## name-em27
 
