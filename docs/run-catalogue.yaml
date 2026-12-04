@@ -272,13 +272,14 @@ campaigns:
     of the first 63 particles of every release (~1,000 per sounding column) beside the usual footprints;
     checks size, run cost and the representativeness of the sample. Also the first whole day in the species
     layout (D28).
-  status: in-progress
+  status: complete
   prepared: '2026-12-04'
   code:
     commit: aa1af062643a5c4cbcecd11fb911be652022e717
     note: Run with aa1af06 plus uncommitted changes to src/name_satellite/future/{__init__,setup,processing,trajectories}.py
       (each run folder has code_version.json); those changes are identical to commit be8143c (branch future-trajectories,
-      rebased on main 144968a).
+      rebased on main 144968a), which also processed the outputs. records/ holds the NAME timing and profile,
+      job scripts, code version and the sample check (dev/future/check_trajectory_sample.py).
   config:
     method: future method, species layout, trajectories (k = 63 per release, hourly)
     met: UMG_Mk6PT
@@ -291,7 +292,10 @@ campaigns:
       output_grids: nested
       trajectory_particles_per_release: 63
       trajectory_interval_hours: 1
-  outputs: []
+  outputs:
+  - footprints/GOSAT-BRAZIL_GOSAT-1_v10.0_201301_future.nc
+  - trajectories/GOSAT-BRAZIL_GOSAT-1_v10.0_201301_future_trajectories.nc
+  - records
   raw: /work/scratch-pw5/mattrigby/name-satellite/trajectories_day_20261204/GOSAT-BRAZIL_GOSAT-1_v10.0_201301_future/
     (1-h smoke tests in trajectories_smoke_20261204/ and trajectories_smoke2_20261204/)
   raw_status: on-scratch

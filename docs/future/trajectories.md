@@ -53,6 +53,53 @@ Written by `name_satellite.future.trajectories` beside the footprint file.
 
 Track arrays are float32, zlib 4 + shuffle, one release group per chunk.
 
-## Results
+## Results (7 Jan 2013, *k* = 63; campaign `GOSAT-BRAZIL_GOSAT-1_v10.0_20130107_trajectories-2026-12-04`)
 
-To be filled in from the 7 Jan 2013 runs (smoke test and full day).
+**Smoke tests (1 h travel, 4 Dec 2026).**
+* The same input with and without the trajectory row gave the same fate records (same lines, in
+  a different order).
+* The fields differed in 47 values in 119 files, by at most 9 × 10⁻⁷ relative. That is the order
+  in which the 2 threads add things up, not a change in the particles.
+* The first smoke run had its time grid on whole UTC hours, so its positions were up to 181 s from
+  their labelled times. That is how the sync-time behaviour above was found; the reader now rejects
+  such a run.
+
+**Full day (240 h; 86 soundings, 59 release groups, 944 releases, 1.44 M particles; Mk6, 2 threads).**
+
+| | Value |
+|---|---|
+| NAME | 5 h 48 min (20,892 s: particle loop 13,216 s, the rest 7,676 s); peak memory 11.2 GB; empty `inputError.txt` |
+| Same day in the January month run (sources layout, 4 threads, no trajectories) | 34,178 s (loop 23,785 s, rest 10,393 s) |
+| `Trajectories_C1.txt` | 3.94 GB of text, 14.3 M positions |
+| netCDF | 117 MB (about 8 bytes per position for lon, lat, height and age together, about 2× smaller than uncompressed float32) |
+| `future.trajectories` | 31 min and 3.4 GB of memory for the day (one LOTUS2 core) |
+
+* **Cost:** writing the trajectories added no measurable cost. The time outside the particle loop
+  (met reading and output) was shorter than for the same day in the January run. The loop was
+  within the run-sizing model (`run-sizing.md`).
+* **Footprints:** identical to the January month run for these 86 soundings:
+  * end-position histograms the same;
+  * fine, medium and coarse footprints within one storage step of each other (at most
+    1.5 × 10⁻⁵ of a cell's value);
+  * totals per sounding within 7 × 10⁻⁶.
+
+  This also extends the D28 check (species layout = sources layout) from one part of a day to a
+  whole day.
+* **Tracks:**
+  * every one of the 59,472 tracks is present at step 0, with no gaps;
+  * 469 (0.8%) left through the 20 km top, after 16–240 h;
+  * the rest stopped at the 240-h maximum travel time.
+
+  Step 240 is always empty: a particle reaching the maximum travel time at an output time is
+  dropped there, and its position is in `end_*`.
+* **Above the top:** 45 of 14.2 M positions are 0–103 m above 20 km agl. These are particles about
+  to leave through the top, and their end heights (20,000–20,103 m) show the same.
+* **Sample check** (`dev/future/check_trajectory_sample.py`, end points of all 1.44 M particles):
+  * for the first 63 particles of each release, z had a mean of −0.04 to 0.02 and a standard
+    deviation of 0.97–1.04 over the 944 releases (173 for top exits);
+  * a random 63 per release gave −0.02 to 0.02 and 0.97–1.02.
+
+  The sample is as good as a random one.
+* **A month:** January 2013 has 667 release groups (this day has 59), so a month is about 45 GB
+  of raw text on scratch and about 1.3 GB of netCDF. If the files need to be smaller, the
+  positions could be rounded (e.g. xarray/netCDF BitRound) before compression; not done yet.
