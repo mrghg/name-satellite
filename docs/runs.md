@@ -18,6 +18,14 @@ NAME reference runs for the GLIDE model comparison (docs/glide-reference-runs.md
 | `sensitivity-2026-11-17` | 2026-11-17 | delivered | seed1-5 (MHD, JFJ, CBW-20, January), group (MHD January), nomeso (7 single cases) | `c3637c3` | in-campaign-folder |
 | `single-2026-11-17` | 2026-11-17 | delivered | The 7 single-release cases (times from GLIDE PR 22), with hourly particle positions | `989c805` | in-campaign-folder |
 
+## name-satellite
+
+Satellite footprints with the legacy-reproducing and improved workflow (docs/plan.md)
+
+| Campaign | Prepared | Status | What | Code | Raw runs |
+|---|---|---|---|---|---|
+| `GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_testday-2026-11-12` | 2026-11-12 | complete | GOSAT-BRAZIL, GOSAT-1 v10.0, 1 Jan 2013: first full test day of the improved workflow | `ab124f3` | on-scratch |
+
 ## name-satellite-future
 
 Satellite footprints with the experimental future method (docs/future/)
