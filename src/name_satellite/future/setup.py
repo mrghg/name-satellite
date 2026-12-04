@@ -9,8 +9,9 @@ Where this sits (docs/future/scoping.md)
 Steps 1-7 are those of the main workflow (``prepare``): soundings, the model surface pressure
 (D19), modelled levels (D21), particle rates (D22), release groups (D20). What differs:
 
-* **No side boundaries**: particles travel for ``MAX_AGE_HOURS`` (240 h, the proposed default)
-  wherever they go; the top stays at 20 km agl (D21). Their end positions (the patched NAME's fate
+* **No side boundaries**: particles travel for ``MAX_AGE_HOURS`` (240 h, the proposed default;
+  ``Options.max_age_hours`` changes it, e.g. 720 h to compare with the 30-day runs) wherever
+  they go; the top stays at 20 km agl (D21). Their end positions (the patched NAME's fate
   records, X20) give the boundary term.
 * **Nested output grids** (``future.grids``): per release group a 0.1° box (±5°) and a 0.5° box
   (±25°), snapped to the 2.5° lines; one global 2.5° grid for every release. One output group per
@@ -163,6 +164,9 @@ class Options:
     threads: int = THREADS
     deep_convection: str = DEEP_CONVECTION
     near_source_hours: float = NEAR_SOURCE_HOURS
+    # How long particles travel (h). Other values only to compare methods (e.g. 720 h = 30 days,
+    # as the main workflow); the met must then cover that much longer.
+    max_age_hours: int = MAX_AGE_HOURS
     skew_hours: float = SKEW_HOURS
     prefetch: bool = True
     detailed_timers: bool = False
@@ -202,10 +206,10 @@ def hhmm(hours):
 def run_settings(site, run_folder, first_day, last_day, options):
     """NAME settings for a run whose releases fall on ``first_day``..``last_day``.
 
-    The met version must cover from MAX_AGE_HOURS (+1 day) before the first day to the day after
-    the last (``met.met_version_for_period``, D25).
+    The met version must cover from ``options.max_age_hours`` (+1 day) before the first day to
+    the day after the last (``met.met_version_for_period``, D25).
     """
-    hours = 1 if options.test else MAX_AGE_HOURS
+    hours = 1 if options.test else options.max_age_hours
     met_version = met_version_for_period(
         first_day - pd.Timedelta(hours=hours + 24), last_day + pd.Timedelta(days=1)
     )

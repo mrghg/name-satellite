@@ -219,7 +219,9 @@ def process_day(day_folder, allow_test=False):
     if len(durations) != 1:
         raise ValueError(f"Releases of different durations: {durations}")
     release_seconds = float(durations[0])
-    max_age_hours = 1 if run["info"]["options"]["test"] else MAX_AGE_HOURS
+    # Runs prepared before Options.max_age_hours existed travelled MAX_AGE_HOURS.
+    options = run["info"]["options"]
+    max_age_hours = 1 if options["test"] else options.get("max_age_hours", MAX_AGE_HOURS)
 
     sounding_ids = [str(s) for s in obs["sounding_id"].values]
     group_of = members.set_index("sounding_id")["release_group"]

@@ -1,5 +1,7 @@
 """Tests for the future method (name_satellite.future): grids, input blocks, end positions."""
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -191,3 +193,16 @@ def test_main_job_uses_two_threads_and_memory_by_met_version(tmp_path):
         job = (folder / "job.sbatch").read_text()
         assert f"#SBATCH --mem={memory}\n" in job
         assert "#SBATCH --cpus-per-task=2\n" in job
+
+
+def test_options_max_age_hours_sets_the_run_length():
+    from name_satellite.domains import GOSAT_BRAZIL
+    from name_satellite.future.setup import MAX_AGE_HOURS, run_settings
+
+    day = pd.Timestamp("2013-01-01")
+    default = run_settings(GOSAT_BRAZIL, Path("/tmp/x"), day, day, Options())
+    assert default.max_age_hours == MAX_AGE_HOURS == 240
+    month = run_settings(GOSAT_BRAZIL, Path("/tmp/x"), day, day, Options(max_age_hours=720))
+    assert month.max_age_hours == 720
+    assert run_settings(GOSAT_BRAZIL, Path("/tmp/x"), day, day,
+                        Options(max_age_hours=720, test=True)).max_age_hours == 1  # fmt: skip

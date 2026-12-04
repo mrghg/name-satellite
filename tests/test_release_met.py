@@ -123,3 +123,21 @@ def test_surface_pressure_only_blocks():
     assert "S0001_PT, Pressure (Pa), , , , HGrid_RM1, ZGrid_Top," in text
     assert text.count(", ReleaseMet_S0001") == 2
     assert "S0002_PS, Pressure (Pa), , , , HGrid_RM1, ZGrid_Ground, TGrid_S0002," in text
+
+
+def test_read_release_met_tells_apart_levels_printed_close_together(tmp_path):
+    # Two release groups' level-1 centres 0.05 Pa apart (99881.18 and 99881.23 Pa, the
+    # 1 Jan 2013 legacy-levels comparison run): NAME prints them to 0.01 Pa, so each is found.
+    from name_satellite.release_met import read_release_met
+
+    text = TINY_OUTPUT.replace(
+        "Z = 100097.1 Pa, Z = 99886.84 Pa", "Z = 99881.23 Pa, Z = 99881.18 Pa"
+    )
+    (tmp_path / "ReleaseMet_S0001_C1.txt").write_text(text)
+    soundings = pd.DataFrame({"sounding": ["S0001"], "z_pa": [99881.1827]})
+    quantities = [("T", "Temperature (K)", "release")]
+    met = read_release_met(tmp_path, soundings, quantities)
+    assert met.iloc[0, -1] == 298.8596  # the second T column (99881.18 Pa)
+    soundings["z_pa"] = 99881.205  # halfway (0.025 Pa from each): neither is close enough
+    with pytest.raises(ValueError, match="can't identify level"):
+        read_release_met(tmp_path, soundings, quantities)

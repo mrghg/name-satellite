@@ -239,6 +239,19 @@ def read_release_met_file(path):
     return columns, values
 
 
+def _printing_tolerance(printed):
+    """Largest difference (Pa) between a requested pressure and NAME's printed value of it.
+
+    NAME holds it in single precision (half a float32 step: 0.004 Pa near 100,000 Pa; 99867.4878
+    was printed 99867.48) and prints 7 significant figures (half a unit of the 7th: 0.005 Pa below
+    100,000 Pa, 0.05 Pa above). Returns the sum, with a small margin, per printed value.
+    """
+    printed = np.abs(np.asarray(printed, dtype=float))
+    magnitude = np.floor(np.log10(printed))
+    single_precision = np.spacing(printed.astype(np.float32)).astype(float) / 2
+    return (0.5 * 10.0 ** (magnitude - 6) + single_precision) * 1.01
+
+
 def _printed_pressure(z_label):
     """Pressure in Pa from a header label like "Z = 99886.84 Pa"."""
     number, units = z_label.removeprefix("Z = ").split()
@@ -281,11 +294,14 @@ def read_release_met(output_folder, soundings, quantities=QUANTITIES):
                 printed = columns.loc[of_request, "z"].map(_printed_pressure)
                 distance = (printed - s.z_pa).abs()
                 column = distance.idxmin()
-                # 7 significant figures: within 0.05 Pa; no other level that close, unless it is
-                # printed identically: then it is the same point (same place and time, pressures
-                # within 0.1 Pa), e.g. two EM27 hours with almost equal surface pressure.
-                close = printed[distance < 0.06]
-                if distance.min() > 0.06 or len(set(close)) > 1:
+                # A printed level is within _printing_tolerance of the requested pressure (single
+                # precision, 7 significant figures: ~0.01 Pa below 100,000 Pa, ~0.055 Pa above).
+                # No other level may be that close, unless it is printed
+                # identically: then it is the same point (same place and time), e.g. two EM27
+                # hours with almost equal surface pressure. (A fixed 0.06 Pa failed when two
+                # release groups' level-1 centres were 99881.18 and 99881.23 Pa.)
+                close = printed[distance <= _printing_tolerance(printed)]
+                if len(close) == 0 or len(set(close)) > 1:
                     raise ValueError(f"{s.sounding}: can't identify level {s.z_pa} Pa")
             row[name] = values.loc[s.sounding, column]
         results.append(row)

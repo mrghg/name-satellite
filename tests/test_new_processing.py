@@ -8,10 +8,14 @@ import xarray as xr
 from name_satellite.name_input import DispersionDomain
 from name_satellite.processing import (
     BITROUND_BITS,
+    DECISIONS_APPLIED,
+    DEVIATIONS_APPLIED,
     HEIGHT_BIN_EDGES_M,
     _nearest_cell,
     assemble,
     classify_fates,
+    decisions_applied,
+    deviations_applied,
     release_fates,
     write_footprint_file,
 )
@@ -172,3 +176,15 @@ def test_written_file_rounds_relative_not_absolute(tmp_path):
     assert written["footprint_index"].dtype == np.int32
     with pytest.raises(FileExistsError):
         write_footprint_file(month, path)
+
+
+def test_legacy_level_runs_do_not_claim_the_level_decisions():
+    # A set-up comparison run with prepare --legacy-levels keeps X9, X10 and the legacy rates.
+    new = xr.Dataset(attrs={"release_levels": "D19, D21"})
+    legacy = xr.Dataset(attrs={"release_levels": "legacy (X9, X10)"})
+    assert deviations_applied(new) == DEVIATIONS_APPLIED
+    assert decisions_applied(new) == DECISIONS_APPLIED
+    assert "X10" not in deviations_applied(legacy).split()
+    assert "X9" not in deviations_applied(legacy).split()
+    assert {"D19", "D21", "D22"}.isdisjoint(decisions_applied(legacy).split())
+    assert "D13" in decisions_applied(legacy).split()
