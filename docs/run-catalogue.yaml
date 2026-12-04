@@ -276,8 +276,9 @@ campaigns:
   prepared: '2026-12-04'
   code:
     commit: aa1af062643a5c4cbcecd11fb911be652022e717
-    note: 'Branch future-trajectories, not yet committed: run with uncommitted changes to src/name_satellite/future/{setup,processing,trajectories}.py
-      (each run folder has code_version.json). Update when committed.'
+    note: Run with aa1af06 plus uncommitted changes to src/name_satellite/future/{__init__,setup,processing,trajectories}.py
+      (each run folder has code_version.json); those changes are identical to commit be8143c (branch future-trajectories,
+      rebased on main 144968a).
   config:
     method: future method, species layout, trajectories (k = 63 per release, hourly)
     met: UMG_Mk6PT

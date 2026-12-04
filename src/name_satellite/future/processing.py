@@ -82,8 +82,10 @@ ROUNDED = ("srr_fine", "srr_medium", "srr_coarse", "end_positions")
 # ---------------------------------------------------------------------------------------------
 
 
-def read_run(day_folder, allow_test=False):
+def read_run(day_folder, allow_test=False, with_fields=True):
     """Everything ``process_day`` needs from one day's run folder (see the module docstring).
+
+    ``with_fields=False`` skips the fields files (``future.trajectories`` needs only the rest).
 
     Raises:
         ValueError for a test run (unless ``allow_test``) or a missing fields file.
@@ -121,7 +123,7 @@ def read_run(day_folder, allow_test=False):
         species = pd.read_csv(day_folder / "species.csv", dtype=str)
         species = species.set_index("sounding_id")["species"]
     fields = {}
-    for grid in [*boxes["fine_grid"], *boxes["medium_grid"], "HGridC"]:
+    for grid in [*boxes["fine_grid"], *boxes["medium_grid"], "HGridC"] if with_fields else []:
         files = list((day_folder / "output").glob(f"Fields_{grid}_C1_T1_*.txt"))
         if len(files) != 1:
             raise ValueError(f"{day_folder}: expected one fields file for {grid}, found {files}")
