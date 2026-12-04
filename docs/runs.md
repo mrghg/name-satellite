@@ -35,4 +35,4 @@ Column footprints for the UK EM27/SUN ground-based network (D31, docs/workflow.m
 
 | Campaign | Prepared | Status | What | Code | Raw runs |
 |---|---|---|---|---|---|
-| `EM27-WEY_202505_test-2026-12-01` | 2026-12-01 | complete | EM27/SUN Weybourne, May 2025: first test of the EM27 pipeline (hourly XCH4, XCO2, XCO) | `184001d` | on-scratch |
+| `EM27-WEY_20250512_ukv-species-test-2026-12-02` | 2026-12-02 | complete | EM27/SUN Weybourne, 12 May 2025: UKV nested in global met, one species per column and gas | `0717508` | in-campaign-folder |

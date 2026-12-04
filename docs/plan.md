@@ -190,11 +190,13 @@ import `future`, and the legacy validation tests keep passing.
 - ☑ Reader (`em27.py`): hourly soundings for XCH4, XCO2, XCO on the 20-level layout; EM27 sites
   in the EUROPE domain (`domains.py`); `prepare` reads EM27 days; per-species processing; legacy
   layout files (`legacy_output.py`).
-- ☑ Test: Weybourne, May 2025 (Mk11 met; 22 days, 138 hourly soundings; campaign
-  `EM27-WEY_202505_test-2026-12-01`): every run completed (2.3-5.4 h on 4 threads, at most 16.1 GB),
-  legacy-layout files for XCH4, XCO2 and XCO. Column starts at the instrument (D31).
-- ◐ Releases over the whole clock hour (D31, amended 2 Dec 2026): written and tested; the Weybourne
-  May 2025 files above still have 1-min releases and need rerunning.
+- ☑ First test: Weybourne, May 2025 (Mk11 met; 22 days, 138 hourly soundings; 1-minute releases,
+  global met, one field per release): every run completed (2.3-5.4 h on 4 threads, at most
+  16.1 GB). Superseded by D31 (hourly releases), D32 and D33; its files were deleted on
+  4 Dec 2026. Kept: the 12 May UKV column-species run (campaign
+  `EM27-WEY_20250512_ukv-species-test-2026-12-02`).
+- ☑ Releases over the whole clock hour (D31, amended 2 Dec 2026): written and tested.
+- ☐ Weybourne May 2025 again with hourly releases, UKV and column species.
 - ◐ UKV nested in global met (D32, `prepare --ukv`): written and tested (stock NAME, global
   partitions 2, 5, 6, 9). First attempt (12 May 2025) stopped at NAME's limit of 20 met
   definitions, which led to D32. Next: one Weybourne day global vs UKV (cost, surface pressure,
