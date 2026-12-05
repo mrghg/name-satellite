@@ -45,8 +45,9 @@ comparison to A's boundary shares, so A shows both the legacy levels and the leg
 
 `dev/scripts/method_comparison/compare_runs.py` (run on LOTUS2: the CAMS months take ~6 GB).
 
-* **Enhancement:** EDGAR 2025 CH4 totals for **2013**, regridded mass-conservatively onto each
-  run's grid (`fluxes.py`). For like-for-like with A-C, D is also given the flux inside the
+* **Enhancement:** EDGAR 2025 CH4 totals for **2013** plus December 2012 wetlands (WetCHARTs
+  v1.3.3) and fires (BB4CMIP6/GFED4s), each regridded mass-conservatively onto each run's grid
+  (`fluxes.py`; see below). For like-for-like with A-C, D is also given the flux inside the
   SOUTHAMERICA output grid only; D and E's own values use the flux everywhere.
 * **Background:** CAMS CH4 (TM5-MP 4D-Var v23r2, daily 3D means, Dec 2012 and Jan 2013), binned
   in the 1 km height bins above ground (D24), taken where the particles left the domain (A-C) or
@@ -64,12 +65,14 @@ comparison to A's boundary shares, so A shows both the legacy levels and the leg
 
 The fields are on the ACRG GWS in `/gws/ssde/j25b/acrg/mattrigby/fields/` (README with sha256).
 
-## Loss to OH and natural sources (tests, 5 Dec 2026)
+## Loss to OH and natural sources (5 Dec 2026)
 
 With EDGAR and no chemistry, the 30-day run D sat 6.1 ppb **above** the 10-day run E (median
 simulated XCH4), although the extra flux D picks up should be offset by a lower background. Two
 things the comparison left out push in opposite directions, so both were added as tests, each case
-given with and without them (`compare_runs.py`: `loss.txt`, `natural.txt`, figures c4 and c5).
+given with and without them (`compare_runs.py`: `loss.txt`, `natural.txt`, figure c4). Since
+then the **wetlands and fires are included throughout** (every figure and summary); EDGAR alone
+appears only in `natural.txt`. The loss to OH is shown in c4 and as a line for E in i3.
 
 * **Loss to OH on the background.** NAME's back-runs carry an inert tracer (chemistry and decay
   are ignored backwards; NAME user guide, running backwards), while CAMS includes methane's loss.
@@ -115,4 +118,6 @@ would be a decision for the future method's background step.
   processed into the campaign folder; comparison and figures by `compare_runs.py`.
 * 5 Dec 2026: backgrounds sampled on each exit bin's day; loss to OH (one lifetime and
   CESM2-WACCM OH) and wetlands and fires added as tests (comparison
-  job 11840371, kept in the campaign's `comparison/`); slides updated.
+  job 11840371); slides updated. Then wetlands and fires made the default throughout, E with the
+  loss to OH added to the XCH4-by-latitude figure (job 11844591, kept in the campaign's
+  `comparison/`); slides redone.

@@ -18,29 +18,28 @@ one step at a time:
 
 What is simulated (per sounding, ppb)
 -------------------------------------
-* **Enhancement**: Σ footprint x flux, the flux EDGAR 2025 for **2013** regridded
+* **Enhancement**: Σ footprint x flux, the flux EDGAR 2025 for **2013** plus December 2012
+  wetlands (WetCHARTs v1.3.3, ensemble mean) and fires (BB4CMIP6, i.e. GFED4s) (``NATURAL``, made
+  by ``natural_fluxes.py``; EDGAR has neither), each regridded
   mass-conservatively onto each run's grid (``name_satellite.fluxes``). For like-for-like with A-C,
   D and E are also given the flux inside the SOUTHAMERICA output grid only ("domain"); their own
   value uses the flux everywhere ("global").
 * **Background**: CAMS CH4 (TM5-MP 4D-Var v23r2, daily means) where the particles went, weighted
   by their shares (``name_satellite.background``): A-C on the faces and top of the SOUTHAMERICA
-  dispersion domain where they left it, D and E where they were at the end of the run. The CAMS
-  days are averaged over the run's travel window (A-D: 2 Dec 2012 - 1 Jan 2013; E: 22 Dec 2012 -
-  1 Jan 2013), not sampled at each particle's exit time.
+  dispersion domain where they left it, D and E where they were at the end of the run, each exit
+  bin on the day its particles left (sounding time - mean age). The mean over the run's travel
+  window (A-D: 2 Dec 2012 - 1 Jan 2013; E: 22 Dec 2012 - 1 Jan 2013) is kept as a check.
 * **A's boundary rule**: legacy gave the top exits and level 17 to the faces, each level's face
   shares renormalised (X6, X10). A's file has its top exits separate (D13), so A is shown with the
   legacy rule, background over the faces only ("A, legacy rule"), and with the new rule, faces and
   top ("A, new rule"). The difference between the two is the boundary-rule step.
-* **Loss to OH** (a test, 5 Dec 2026): CAMS includes methane's chemical loss and our tracer
+* **Loss to OH** (5 Dec 2026): CAMS includes methane's chemical loss and our tracer
   does not, so each background value is also given scaled by exp(-age / lifetime), the age being
   how long before the sounding its particles left the domain (A-C: the exit bin's mean age) or
   ended (D, E: the run's end; top exits: their mean age), with one lifetime everywhere or with
   CESM2-WACCM's OH where and in the month the air left (``LOSSES``). The enhancement is left as
   it is: over 30 days the loss would take < 1 % of a few ppb.
-* **Wetlands and fires** (a test, 5 Dec 2026): EDGAR has neither, so each case is also given
-  with the December 2012 wetland (WetCHARTs v1.3.3, ensemble mean) and fire (BB4CMIP6, i.e.
-  GFED4s) fluxes added to EDGAR's (``NATURAL``, made by ``natural_fluxes.py``), the same
-  domain/global split applying.
+* **EDGAR alone** is also given (``natural.txt`` only), to show what wetlands and fires add.
 * Particles still inside the SOUTHAMERICA domain after 30 days (A-C, a few %) have no position:
   the background leaves them out (they count as the mean of the rest).
 * **Column mean** = background + enhancement / W, the mean over the modelled column (W = the
@@ -57,7 +56,7 @@ Writes to OUTPUT_FOLDER (new; one per attempt):
                        W, column mean, simulated XCH4, share left inside, exit-height shares
     loss.txt           the steps and simulated - observed again with the losses to OH
     natural.txt        the wetland and fire enhancements, and the steps and simulated -
-                       observed again with them added, without and with the losses
+                       observed with EDGAR alone, for comparison
     steps.csv          per step between runs: median and 10-90% of the change in background,
                        enhancement / W and column mean
     summary.txt        the same in words
@@ -95,6 +94,7 @@ from name_satellite.fluxes import (
     fraction_inside,
     read_edgar_ch4,
     regrid_area_mean,
+    regular_grid_edges,
 )
 from name_satellite.future.footprint_file import finest_footprint, open_footprints
 from name_satellite.future.mole_fractions import (
@@ -283,6 +283,16 @@ def daily_oh_loss(days, grid_of):
     if missing:
         raise ValueError(f"{OH_FIELD.name} has no field for {sorted(missing)}")
     return [by_month[d.strftime("%Y-%m")] for d in days]
+
+
+def on_edgar_grid(field, edgar):
+    """A flux map (mol m-2 s-1) regridded onto EDGAR's regular global grid, for the flux map."""
+    lat, lon = edgar["lat"].values, edgar["lon"].values
+    lat_edges = regular_grid_edges(lat[0], lat[1] - lat[0], len(lat))
+    lon_edges = regular_grid_edges(lon[0], lon[1] - lon[0], len(lon))
+    # EDGAR's own coordinates, so the maps add cell by cell (recomputed centres may differ in the
+    # last digit, and xarray would then misalign them).
+    return edgar.copy(data=regrid_area_mean(field, lat_edges, lon_edges).values)
 
 
 def flux_inside_domain(flux, domain_edges):
@@ -564,17 +574,18 @@ def main(out):
         [t.assign(loss=LOSS_LABELS[loss], fluxes=FLUX_LABELS[with_natural])
          for (loss, with_natural), t in all_tables.items()]
     ).to_csv(out / "soundings.csv", index=False)  # fmt: skip
-    tables = {loss: all_tables[loss, False] for loss in (None, *LOSSES)}
+    # EDGAR + wetlands + fires throughout; EDGAR alone only in natural.txt.
+    tables = {loss: all_tables[loss, True] for loss in (None, *LOSSES)}
     table = tables[None]
     wide = table.pivot(index="sounding_id", columns="case")  # noqa: PD010 (one row each)
     main_summary(out, table, wide, sounding_info, ids, flux)
     loss_summary(out, tables, sounding_info)
     natural_summary(out, all_tables, sounding_info)
 
-    figures(out, table, wide, sounding_info, flux, flux_on_domain, (lat_edges, lon_edges),
-            fields, future_files, per_run)  # fmt: skip
+    total_flux = flux + sum(on_edgar_grid(natural[source]["global"], flux) for source in NATURAL)
+    figures(out, tables, wide, sounding_info, total_flux, (lat_edges, lon_edges), fields,
+            future_files, per_run)  # fmt: skip
     loss_figure(out, tables)
-    natural_figure(out, all_tables)
 
 
 def case_table(per_run, obs, sounding_info, loss, with_natural=False):
@@ -618,7 +629,9 @@ def case_table(per_run, obs, sounding_info, loss, with_natural=False):
 def main_summary(out, table, wide, sounding_info, ids, flux):
     """steps.csv and summary.txt (no loss), also printed."""
     steps, lines = [], []
-    lines.append(f"Flux: {flux.attrs['source_file']}; background: CAMS {CAMS[0].name}, "
+    natural_files = ", ".join(path.name for path in NATURAL.values())
+    lines.append(f"Flux: {flux.attrs['source_file']} + wetlands + fires ({natural_files})")
+    lines.append(f"Background: CAMS {CAMS[0].name}, "
                  f"{CAMS[1].name}, each exit bin on the day its particles left")  # fmt: skip
     lines.append(f"{len(ids)} soundings, 1 Jan 2013. Changes: median (10-90%), ppb")
     for first, second, what in STEPS:
@@ -862,7 +875,8 @@ def coastlines(ax):
 
 
 def flux_map_figure(out, flux, domain_edges, info):
-    """i1: EDGAR 2013 over South America, the SOUTHAMERICA grid and the 46 soundings."""
+    """i1: the CH4 flux (EDGAR 2013 + wetlands + fires, Dec 2012) over South America, the
+    SOUTHAMERICA grid and the 46 soundings."""
     west, east, south, north = domain_extent(domain_edges)
     view = flux.sel(lat=slice(south - 5, north + 5), lon=slice(west - 5, east + 5))
     # mol m-2 s-1 -> g m-2 yr-1: x 16.04 g/mol x seconds per year
@@ -880,7 +894,7 @@ def flux_map_figure(out, flux, domain_edges, info):
     ax.set_xlabel("Longitude, °E")
     ax.set_ylabel("Latitude, °N")
     bar = fig.colorbar(image, ax=ax, shrink=0.8, pad=0.02)
-    bar.set_label("EDGAR 2013 CH₄ emission, g m⁻² yr⁻¹")
+    bar.set_label("CH₄ emission (EDGAR + wetlands + fires), g m⁻² yr⁻¹")
     fig.tight_layout()
     fig.savefig(out / "i1_flux_and_soundings.png", dpi=110)
     plt.close(fig)
@@ -946,8 +960,9 @@ def footprint_maps_figure(out, sounding, per_run, future_files, domain_edges, in
     plt.close(fig)
 
 
-def xch4_by_latitude_figure(out, table, info):
-    """i3: observed XCH4 and the simulated XCH4 of A, C and E, by latitude along the tracks."""
+def xch4_by_latitude_figure(out, table, table_oh, info):
+    """i3: observed XCH4 and the simulated XCH4 of A, C and E, by latitude along the tracks, and
+    E again with the loss to OH (table_oh: the case table with CESM2-WACCM OH)."""
     fig, ax = plt.subplots(figsize=(16, 7.4))
     ordered = info.sort_values("lat")
     ax.errorbar(ordered["lat"], ordered["xch4_observed_ppb"], yerr=ordered["xch4_uncertainty_ppb"],
@@ -959,11 +974,17 @@ def xch4_by_latitude_figure(out, table, info):
                 linewidth=2, marker="o", markersize=6, label=NAMES[letter])  # fmt: skip
         ax.text(ordered["lat"].iloc[-1] + 0.3, part["xch4_simulated_ppb"].iloc[-1], letter,
                 color=COLOURS[letter], fontsize=16, fontweight="bold", va="center")  # fmt: skip
+    part = table_oh[table_oh["case"] == "E"].set_index("sounding_id").loc[ordered.index]
+    ax.plot(ordered["lat"], part["xch4_simulated_ppb"], "--", color=COLOURS["E"], linewidth=2,
+            marker="o", markersize=5, markerfacecolor=SURFACE,
+            label="E  with loss to OH")  # fmt: skip
+    ax.text(ordered["lat"].iloc[-1] + 0.3, part["xch4_simulated_ppb"].iloc[-1], "E, OH",
+            color=COLOURS["E"], fontsize=14, va="center")  # fmt: skip
     ax.set_xlabel("Latitude of the sounding, °N")
     ax.set_ylabel("XCH₄, ppb")
     ax.legend(loc="upper left", fontsize=14, ncol=2)
-    fig.text(0.01, 0.01, "Simulated: EDGAR 2013 + CAMS v23r2 background, through each sounding's "
-             "averaging kernel; prior above the modelled levels.", fontsize=13,
+    fig.text(0.01, 0.01, "Simulated: EDGAR 2013 + wetlands + fires, CAMS v23r2 background (dashed: "
+             "E with the loss to CESM2-WACCM OH), through each sounding's averaging kernel.", fontsize=13,
              color=MUTED)  # fmt: skip
     fig.tight_layout(rect=(0, 0.04, 1, 1))
     fig.savefig(out / "i3_xch4_by_latitude.png", dpi=110)
@@ -992,7 +1013,7 @@ def enhancement_maps_figure(out, table, domain_edges):
                 fontsize=14)  # fmt: skip
     axes[0].set_ylabel("Latitude, °N")
     bar = fig.colorbar(image, ax=axes, shrink=0.75, pad=0.015, extend="max")
-    bar.set_label("Enhancement from EDGAR 2013, ppb")
+    bar.set_label("Enhancement (EDGAR + wetlands + fires), ppb")
     fig.savefig(out / "i4_enhancement_maps.png", dpi=110, bbox_inches="tight")
     plt.close(fig)
 
@@ -1080,17 +1101,7 @@ def loss_figure(out, tables):
         (tables[11.2], "o", True, "τ = 11.2 years everywhere"),
         (tables["oh"], "D", True, "CESM2-WACCM OH (scaled to 11.2 years)"),
     ]
-    step_dots_figure(out / "c4_loss.png", series)
-
-
-def natural_figure(out, all_tables):
-    """c5: each step's change in simulated XCH4 with EDGAR alone and with wetlands and fires."""
-    series = [
-        (all_tables[None, False], "o", False, "EDGAR, no loss"),
-        (all_tables["oh", False], "D", False, "EDGAR, CESM2-WACCM OH loss"),
-        (all_tables["oh", True], "D", True, "EDGAR + wetlands + fires, CESM2-WACCM OH loss"),
-    ]
-    step_dots_figure(out / "c5_natural.png", series, legend_at="upper right")
+    step_dots_figure(out / "c4_loss.png", series, legend_at="upper right")
 
 
 def step_dots_figure(path, series, legend_at="lower left"):
@@ -1126,15 +1137,17 @@ def step_dots_figure(path, series, legend_at="lower left"):
     plt.close(fig)
 
 
-def figures(out, table, wide, info, flux, flux_on_domain, domain_edges, fields, future_files,
-            per_run):  # fmt: skip
+def figures(out, tables, wide, info, flux, domain_edges, fields, future_files, per_run):
+    """Every figure but c4, with EDGAR + wetlands + fires and no loss (i3 adds E with the loss).
+    tables: the case tables by loss (LOSSES, None); flux: the total flux map, mol m-2 s-1."""
+    table = tables[None]
     step_figure(out, wide)
     exit_height_figure(out, table)
     enhancement_scatter_figure(out, wide)
     flux_map_figure(out, flux, domain_edges, info)
     sounding = example_sounding(wide)
     footprint_maps_figure(out, sounding, per_run, future_files, domain_edges, info)
-    xch4_by_latitude_figure(out, table, info)
+    xch4_by_latitude_figure(out, table, tables["oh"], info)
     enhancement_maps_figure(out, table, domain_edges)
     end_positions_figure(out, fields, future_files, per_run)
     cams_timeseries_figure(out, fields, info)

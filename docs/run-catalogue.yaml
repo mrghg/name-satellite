@@ -232,7 +232,7 @@ campaigns:
     logs). The sounding file is copied into records/. Simulated mole fractions: dev/scripts/method_comparison/compare_runs.py
     (EDGAR 2013 and CAMS v23r2 Dec 2012 / Jan 2013 in /gws/ssde/j25b/acrg/mattrigby/fields/), with tests
     of the loss to OH (CESM2-WACCM) and of wetlands (WetCHARTs) and fires (BB4CMIP6); its output (job
-    11840371, 5 Dec 2026) copied into comparison/.'
+    11844591, 5 Dec 2026; wetlands and fires included throughout) copied into comparison/.'
   raw: /work/scratch-pw5/mattrigby/name-satellite/method_comparison_20261204/ (one folder per run A_legacy_setup
     ... E_future_10d; runs.csv, submit_all.sh). 1-hour smoke test of the same set-ups in method_comparison_smoke_20261204/.
   raw_status: on-scratch
