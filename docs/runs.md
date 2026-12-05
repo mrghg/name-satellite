@@ -25,7 +25,7 @@ Satellite footprints with the legacy-reproducing and improved workflow (docs/pla
 | Campaign | Prepared | Status | What | Code | Raw runs |
 |---|---|---|---|---|---|
 | `GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_testday-2026-11-12` | 2026-11-12 | complete | GOSAT-BRAZIL, GOSAT-1 v10.0, 1 Jan 2013: first full test day of the improved workflow | `ab124f3` | on-scratch |
-| `GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_method-comparison-2026-12-04` | 2026-12-04 | in-progress | GOSAT-BRAZIL, GOSAT-1 v10.0, 1 Jan 2013: legacy, improved and future set-ups, one change at a time (runs A-E) | `8677871da767d8b30fbb22f5297e67ee7a98ef76` | on-scratch |
+| `GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_method-comparison-2026-12-04` | 2026-12-04 | complete | GOSAT-BRAZIL, GOSAT-1 v10.0, 1 Jan 2013: legacy, improved and future set-ups, one change at a time (runs A-E) | `8677871da767d8b30fbb22f5297e67ee7a98ef76` | on-scratch |
 
 ## name-satellite-future
 

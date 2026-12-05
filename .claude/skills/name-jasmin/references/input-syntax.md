@@ -175,6 +175,17 @@ full", although at most 0.37 M were ever within an hour of release; runs releasi
 finished (Jan 2013). Set it equal to `Max # Particles` (we use 7,000,000; peak memory stayed
 9.5–10.3 GB).
 
+## Chemistry and decay in back-runs (5 Dec 2026, from the docs; not tested)
+- The User Guide says back-runs are limited to an inert tracer: radioactive decay and chemistry
+  are ignored when `Backwards? = Yes` (A01 §1.2.7.3, Running NAME backwards in time). So a chemical
+  loss (e.g. CH4 + OH) cannot be put into our footprint runs; apply it in post-processing.
+- Forward runs offer: `Half Life` (radioactive), `UV Loss Rate` and power-law decay ("agent
+  decay"), a built-in OH loss for HYDROGEN only (monthly OH climatology), and the full chemistry
+  schemes (STOCHEM-based, on an Eulerian grid, 15-min sync; the docs advise asking the NAME team
+  first) (A01 §1.7.8-1.7.10, B01 Species and Chemistry Options blocks).
+- Not checked: whether agent decay is also ignored backwards (the docs name only radioactive decay
+  and chemistry). A 1 h debug back-run with and without `UV Loss Rate` would show it.
+
 ## Messages
 A `Message Controls` block can make chosen warnings fatal (e.g. "No flow for particle/puff" =
 lost particles) or stop after N messages (B01; A01 §1.2.7.8). Untested whether that changes the

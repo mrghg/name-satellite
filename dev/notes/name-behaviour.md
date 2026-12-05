@@ -204,3 +204,12 @@ Same input (Fixed seed, 24 one-hour sources at Mace Head, 240 h, EUR box): ident
 for all 518,424 particles (as sets of source, age and position); footprints identical except one
 value of 24 x 44,361, which differs in the 7th significant figure (10.50166 vs 10.50167 ppm s).
 Two runs of the patched build with the same input are bit-identical (jobs 2306225, 2306226).
+
+## No chemistry or decay in back-runs (5 Dec 2026, from the NAME docs; not tested)
+
+NAME's User Guide (A01 §1.2.7.3, running backwards in time) limits back-runs to an inert tracer:
+radioactive decay and chemistry are ignored when running backwards. A chemical loss such as
+CH4 + OH therefore cannot go into our footprint runs; the method comparison applies it to the
+background afterwards (`docs/method-comparison.md`, loss to OH). Whether the "agent decay"
+options (UV loss rate, power-law decay) are also ignored backwards is not documented or tested.
+Details in the `name-jasmin` skill (`references/input-syntax.md`).

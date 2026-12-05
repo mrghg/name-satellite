@@ -199,7 +199,7 @@ campaigns:
     replacing the first comparison of runs made at different times. Same 46 soundings, one code version,
     fixed seed; A legacy levels (17, X9, 19 km top), B improved, C B + deep convection New, D future method
     30 days, E future method 10 days.
-  status: in-progress
+  status: complete
   prepared: '2026-12-04'
   code:
     commit: 8677871da767d8b30fbb22f5297e67ee7a98ef76
@@ -218,7 +218,21 @@ campaigns:
         edge)
       threads: 4 (all runs)
       max_age_hours: 720 (A-D), 240 (E)
-  outputs: []
+  outputs:
+  - footprints/A_legacy_setup/GOSAT1v10-BRAZIL-column_NAME_UMG_SOUTHAMERICA_inert_201301.nc
+  - footprints/B_improved/GOSAT1v10-BRAZIL-column_NAME_UMG_SOUTHAMERICA_inert_201301.nc
+  - footprints/C_convection/GOSAT1v10-BRAZIL-column_NAME_UMG_SOUTHAMERICA_inert_201301.nc
+  - footprints/D_future_30d/GOSAT-BRAZIL_GOSAT-1_v10.0_201301_future.nc
+  - footprints/E_future_10d/GOSAT-BRAZIL_GOSAT-1_v10.0_201301_future.nc
+  - records
+  - comparison
+  finished: '2026-12-05'
+  notes: 'NAME main runs on LOTUS2 (4 threads): A 1 h 33 min, B 1 h 50 min, C 1 h 33 min, D 6 h 19 min,
+    E 1 h 35 min; all inputError files empty. Processed 2026-12-05 (records/process_*.sbatch and their
+    logs). The sounding file is copied into records/. Simulated mole fractions: dev/scripts/method_comparison/compare_runs.py
+    (EDGAR 2013 and CAMS v23r2 Dec 2012 / Jan 2013 in /gws/ssde/j25b/acrg/mattrigby/fields/), with tests
+    of the loss to OH (CESM2-WACCM) and of wetlands (WetCHARTs) and fires (BB4CMIP6); its output (job
+    11840371, 5 Dec 2026) copied into comparison/.'
   raw: /work/scratch-pw5/mattrigby/name-satellite/method_comparison_20261204/ (one folder per run A_legacy_setup
     ... E_future_10d; runs.csv, submit_all.sh). 1-hour smoke test of the same set-ups in method_comparison_smoke_20261204/.
   raw_status: on-scratch
