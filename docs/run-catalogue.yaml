@@ -3,6 +3,7 @@
 root: /gws/ssde/j25b/acrg/mattrigby
 projects:
   glide-reference-runs: NAME reference runs for the GLIDE model comparison (docs/glide-reference-runs.md)
+  name-satellite: Satellite footprints with the legacy-reproducing and improved workflow (docs/plan.md)
   name-satellite-future: Satellite footprints with the experimental future method (docs/future/)
   name-em27: Column footprints for the UK EM27/SUN ground-based network (D31, docs/workflow.md)
 campaigns:
@@ -147,6 +148,49 @@ campaigns:
     on 4 Dec 2026. UKV gives a 46-109 m boundary layer at the release (global 154-269 m) and a model ground
     ~30 m below the instrument: to check. Legacy-layout files written 4 Dec 2026 (legacy_output, branch
     fix-ukv-met-attr: met attribute names the nested UKV).'
+- id: GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_testday-2026-11-12
+  project: name-satellite
+  title: 'GOSAT-BRAZIL, GOSAT-1 v10.0, 1 Jan 2013: first full test day of the improved workflow'
+  purpose: First full 30-day day of the new (improved legacy) workflow, processed into the D23 footprint
+    file; checked against the legacy production file (docs/plan.md phase 6). Kept as the improved-legacy
+    input of the legacy / improved / future comparison of simulated mole fractions.
+  status: complete
+  prepared: '2026-11-12'
+  finished: '2026-11-12'
+  code:
+    commit: ab124f3
+    note: Processed with ab124f3 plus uncommitted changes (file attribute software_commit ab124f3-dirty);
+      the processing and its D23 layout were committed in f0c66c2.
+  config:
+    method: improved legacy (D19-D24), 16 levels, release groups (D20)
+    met: UMG_Mk6PT
+    name_build: NAME 8.7.1, patched (fate records, X20)
+    options:
+      threads: 4
+      max_age_hours: 720
+      integration_window: all_releases
+      random_seed: Fixed
+      domain: SOUTHAMERICA (top 20 km agl)
+      particles_per_second: 30 (levels 1-13), 10 (14), 3 (15-16)
+  outputs:
+  - footprints/GOSAT1v10-BRAZIL-column_NAME_UMG_SOUTHAMERICA_inert_201301.nc
+  raw: /work/scratch-pw5/mattrigby/name-satellite/procdev_20261112/ (day folder GOSAT-BRAZIL_GOSAT-1_v10.0_201301/20130101,
+    732 MB; due for the scratch purge in December 2026)
+  raw_status: on-scratch
+  records:
+  - records/day.json
+  - records/release_plan.csv
+  - records/release_groups.csv
+  - records/summary.csv
+  - records/process_test_day.sbatch
+  - records/check_processed.py
+  - records/slurm-322988.out
+  cited_in:
+  - docs/plan.md
+  - dev/scripts/method_studies/compare_mole_fractions.py
+  notes: 46 soundings in 22 release groups. Checks at processing (records/slurm-322988.out) - fates sum
+    to the column weight within 3e-5 for every sounding. Footprint file copied from scratch on 2026-12-04
+    (sha256 329d3e2f318538aced92a1d1dfba4e72fff2268b13b610f0afe3e9e625f0f15f).
 - id: GOSAT-BRAZIL_GOSAT-1_v10.0_201301_10day-2026-11-26
   project: name-satellite-future
   title: 'GOSAT-BRAZIL, GOSAT-1 v10.0, January 2013: first month with the future method'
@@ -276,8 +320,9 @@ campaigns:
   prepared: '2026-12-04'
   code:
     commit: aa1af062643a5c4cbcecd11fb911be652022e717
-    note: 'Branch future-trajectories, not yet committed: run with uncommitted changes to src/name_satellite/future/{setup,processing,trajectories}.py
-      (each run folder has code_version.json). Update when committed.'
+    note: Run with aa1af06 plus uncommitted changes to src/name_satellite/future/{__init__,setup,processing,trajectories}.py
+      (each run folder has code_version.json); those changes are identical to commit be8143c (branch future-trajectories,
+      rebased on main 144968a).
   config:
     method: future method, species layout, trajectories (k = 63 per release, hourly)
     met: UMG_Mk6PT

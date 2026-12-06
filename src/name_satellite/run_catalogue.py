@@ -50,6 +50,8 @@ TABLE = REPOSITORY / "docs" / "runs.md"
 PROJECTS = {
     "glide-reference-runs": "NAME reference runs for the GLIDE model comparison "
     "(docs/glide-reference-runs.md)",
+    "name-satellite": "Satellite footprints with the legacy-reproducing and improved workflow "
+    "(docs/plan.md)",
     "name-satellite-future": "Satellite footprints with the experimental future method "
     "(docs/future/)",
     "name-em27": "Column footprints for the UK EM27/SUN ground-based network (D31, "
