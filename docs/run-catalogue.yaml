@@ -139,6 +139,7 @@ campaigns:
   - README.md
   - EM27-WEY_EM27_PROFFAST_v2.4_202505
   - EM27-WEY_EM27_PROFFAST_v2.4_202505_UKV
+  - legacy_layout
   raw: 'in the campaign folder (one folder per met set-up, day folder 20250512: NAME input, output, release
     plan); copied from scratch em27_ukv_compare_20261202 on 7 Dec 2026 (identical by diff -rq)'
   raw_status: in-campaign-folder
@@ -150,7 +151,9 @@ campaigns:
     no NAME errors; wall times depend on the node (met reading varied up to 3.7x between nodes, D33).
     Results: UKV footprint totals -6% to +14% of global hour by hour (mostly within 5%), 0.6-1.3x near
     the site; UKV boundary layer at release 46-109 m (global 154-269 m), UKV ground ~30 m below the instrument
-    (to check). Slant path (UKV run): enhancement changes at most +0.13 ppb (17 UTC).'
+    (to check). Slant path (UKV run): enhancement changes at most +0.13 ppb (17 UTC). 7 Dec 2026: legacy_layout/:
+    legacy-format netCDF (footprints per gas and month, observations per day and gas) written 7 Dec 2026
+    with name_satellite.legacy_layout at commit 56f7a1d.'
 - id: EM27-WEY_20250512_ukv-species-test-2026-12-02
   project: name-em27
   title: 'EM27/SUN Weybourne, 12 May 2025: UKV nested in global met, one species per column and gas'
@@ -221,6 +224,7 @@ campaigns:
   - mole_fractions
   - sza_investigation/network_survey
   - sza_investigation/tccon_harwell
+  - legacy_layout
   raw: 'in the campaign folder (one folder per day: NAME input, output, species.csv, column_weights.csv);
     copied from scratch em27_dense_202505_20261206 on 6 Dec 2026 (identical by diff -rq; the scratch copy
     was deleted on 7 Dec 2026)'
@@ -236,7 +240,9 @@ campaigns:
     22 May needed a release-met reader fix (two hours'' level-1 pressures 0.03 Pa apart; tolerance now
     follows NAME''s printed resolution, test in tests/test_em27.py). mole_fractions/ (dev/scripts/em27/model_xch4.py,
     diurnal_cycle.py): model - measured +4.7 ppb (GUE), +5.0 ppb (WEY); measured XCH4 falls about 0.12
-    ppb per degree of solar zenith angle, which the model does not do (docs/plan.md).'
+    ppb per degree of solar zenith angle, which the model does not do (docs/plan.md). 7 Dec 2026: legacy_layout/:
+    legacy-format netCDF (footprints per gas and month, observations per day and gas) written 7 Dec 2026
+    with name_satellite.legacy_layout at commit 56f7a1d.'
   finished: '2026-12-06'
 - id: GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_testday-2026-11-12
   project: name-satellite
