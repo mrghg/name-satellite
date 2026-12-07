@@ -625,17 +625,32 @@ def assemble(parts):
 # ---------------------------------------------------------------------------------------------
 
 # Deviations from legacy that new-run files carry (IDs from docs/deviations.md).
-DEVIATIONS_APPLIED = "X1 X4 X5 X6 X7 X9 X10 X11 X14 X17 X18 X20 X21 X22 X24 X25"
-DECISIONS_APPLIED = "D13 D17 D18 D19 D20 D21 D22 D23 D24"
+# The IDs a footprint file lists in ``deviations_applied`` and ``decisions_applied``: every change
+# from the legacy pipeline that is in effect in the file's runs and processing.
+#
+# Deviations (docs/deviations.md): those Adopted, Resolved or noted (X19, X21) and in effect. Not
+# listed: candidates (X8, X16); X3 and X15, where the legacy satellite footprints were already
+# right (NAME's printed grid; mixing-ratio output); X13 (not applicable); X12 and X23, superseded
+# by D18 and D20, which are listed.
+DEVIATIONS_APPLIED = "X1 X2 X4 X5 X6 X7 X9 X10 X11 X14 X17 X18 X19 X20 X21 X22 X24 X25"
+# Decisions (docs/decisions.md) that shape every file's numbers or layout. Not listed: project and
+# working rules (D2, D8-D12, D15, D30), D1 and D5 (not implemented as such), D4 and D14
+# (superseded by D23 and D24), D6 (mixing-ratio output, as the 2019 runs), D16 (legacy track
+# only), D27-D29 (future method). Product- and run-dependent ones are added in
+# ``decisions_applied``.
+DECISIONS_APPLIED = "D3 D13 D17 D18 D19 D20 D21 D22 D23 D24 D25 D26"
 
 # A set-up comparison run with the legacy release levels (prepare --legacy-levels) does not apply
 # these: it keeps the legacy level 0 replacement (X9), level 17 above a 19 km top (X10) and the
-# legacy particle rates (D22).
-NOT_APPLIED_WITH_LEGACY_LEVELS = {"X9", "X10", "D19", "D21", "D22"}
+# legacy particle rates (X25, D22).
+NOT_APPLIED_WITH_LEGACY_LEVELS = {"X9", "X10", "X25", "D19", "D21", "D22"}
 
 
 def deviations_applied(ds):
-    """The ``deviations_applied`` attribute for a footprint Dataset (see DEVIATIONS_APPLIED)."""
+    """The ``deviations_applied`` attribute for a footprint Dataset (see DEVIATIONS_APPLIED).
+
+    Uses ``ds.attrs["release_levels"]``: legacy-level runs drop the level deviations.
+    """
     ids = DEVIATIONS_APPLIED.split()
     if ds.attrs.get("release_levels", "").startswith("legacy"):
         ids = [i for i in ids if i not in NOT_APPLIED_WITH_LEGACY_LEVELS]
@@ -643,10 +658,23 @@ def deviations_applied(ds):
 
 
 def decisions_applied(ds):
-    """The ``decisions_applied`` attribute for a footprint Dataset (see DECISIONS_APPLIED)."""
+    """The ``decisions_applied`` attribute for a footprint Dataset (see DECISIONS_APPLIED).
+
+    Adds the decisions that depend on the run, from the Dataset's attributes: D7 for the UoL GOSAT
+    products (``product``), D31 and D33 for EM27/SUN columns, D32 when UKV met was nested in the
+    global met (``met`` reads "... nested in ..."). Legacy-level runs drop the level decisions.
+    """
     ids = DECISIONS_APPLIED.split()
+    product = ds.attrs.get("product", "")
+    if product.startswith("GOSAT"):
+        ids.append("D7")
+    if product.startswith("EM27"):
+        ids += ["D31", "D33"]
+    if " nested in " in ds.attrs.get("met", ""):
+        ids.append("D32")
     if ds.attrs.get("release_levels", "").startswith("legacy"):
         ids = [i for i in ids if i not in NOT_APPLIED_WITH_LEGACY_LEVELS]
+    ids.sort(key=lambda i: int(i[1:]))
     return " ".join(ids)
 
 

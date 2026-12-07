@@ -184,7 +184,21 @@ def test_legacy_level_runs_do_not_claim_the_level_decisions():
     legacy = xr.Dataset(attrs={"release_levels": "legacy (X9, X10)"})
     assert deviations_applied(new) == DEVIATIONS_APPLIED
     assert decisions_applied(new) == DECISIONS_APPLIED
-    assert "X10" not in deviations_applied(legacy).split()
-    assert "X9" not in deviations_applied(legacy).split()
+    assert {"X9", "X10", "X25"}.isdisjoint(deviations_applied(legacy).split())
     assert {"D19", "D21", "D22"}.isdisjoint(decisions_applied(legacy).split())
     assert "D13" in decisions_applied(legacy).split()
+
+
+def test_decisions_applied_follow_product_and_met():
+    gosat = xr.Dataset(attrs={"product": "GOSAT-1 v10.0", "met": "UMG_Mk6PT",
+                              "release_levels": "D19, D21"})  # fmt: skip
+    ukv_met = "UM1p5km_Mk4PT nested in UMG_Mk11PT (partitions 2, 5, 6, 9)"
+    em27_ukv = xr.Dataset(attrs={"product": "EM27 PROFFAST v2.4", "met": ukv_met,
+                                 "release_levels": "D19, D21"})  # fmt: skip
+    gosat_ids = decisions_applied(gosat).split()
+    em27_ids = decisions_applied(em27_ukv).split()
+    assert "D7" in gosat_ids
+    assert {"D31", "D32", "D33"}.isdisjoint(gosat_ids)
+    assert {"D31", "D32", "D33"} <= set(em27_ids)
+    assert "D7" not in em27_ids
+    assert em27_ids == sorted(em27_ids, key=lambda i: int(i[1:]))  # in numerical order

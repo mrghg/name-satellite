@@ -204,7 +204,7 @@ check it matches its observation file:
 | `max_travel_hours`, `integration_window` | 720, all_releases (X18) |
 | `particles_per_release` | e.g. 30/s for levels 1-13, 10/s level 14, 3/s levels 15-16, 60 s (D22) |
 | `random_seed` | Fixed |
-| `deviations_applied` | e.g. X7, X18, X21 (IDs from docs/deviations.md) |
+| `deviations_applied`, `decisions_applied` | IDs from docs/deviations.md and docs/decisions.md in effect for the file's runs, e.g. "X1 X2 X4 ..." and "D3 D7 D13 ..." (`processing.DEVIATIONS_APPLIED`, `decisions_applied`) |
 | `software`, `software_commit` | name-satellite, git commit |
 | `created`, `Conventions` | ISO time, CF-1.8 |
 
