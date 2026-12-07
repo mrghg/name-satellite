@@ -163,6 +163,29 @@ def test_release_met_accepts_levels_printed_identically(monkeypatch, tmp_path):
         release_met.read_release_met(tmp_path, soundings)
 
 
+def test_release_met_tells_apart_levels_0p03_pa_apart(monkeypatch, tmp_path):
+    """Guernsey, 22 May 2025: the 07 and 09 UTC hours have level-1 pressures 99898.638 and
+    99898.611 Pa, printed 99898.64 and 99898.61 (0.01 Pa resolution below 1000 hPa). Each sounding
+    gets its own column; NAME's single-precision labels (0.008 Pa off) are still accepted."""
+    from name_satellite import release_met
+
+    labels = ["Z = 99898.64 Pa", "Z = 99898.61 Pa", "Z = 99849.23 Pa"]
+    rows = []
+    for suffix in ("T", "P", "WS", "WD"):
+        rows += [(f"S0001_{suffix}", z) for z in labels]
+    rows += [("S0001_BL", "Z = 0 m agl"), ("S0001_PS", "Z = 0 m agl")]
+    columns = pd.DataFrame(rows, columns=["request", "z"])
+    values = pd.DataFrame([np.arange(len(rows), dtype=float)], index=["S0001"])
+    monkeypatch.setattr(release_met, "read_release_met_file", lambda path: (columns, values))
+    for z_pa, expected_column in ((99898.638021, 0), (99898.610526, 1), (99849.222727, 2)):
+        soundings = pd.DataFrame({"sounding": ["S0001"], "z_pa": [z_pa]})
+        met = release_met.read_release_met(tmp_path, soundings)
+        assert met["temperature_k"].iloc[0] == expected_column
+    soundings = pd.DataFrame({"sounding": ["S0001"], "z_pa": [99898.625]})  # between the two
+    with pytest.raises(ValueError, match="can't identify level"):
+        release_met.read_release_met(tmp_path, soundings)
+
+
 def test_em27_soundings_release_over_their_clock_hour(em27_root, tmp_path):
     from name_satellite.legacy_output import instrument_of
     from name_satellite.name_input import particle_rate
