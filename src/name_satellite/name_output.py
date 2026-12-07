@@ -411,3 +411,68 @@ def drop_repeated_fate_records(particles, max_gap_seconds=360.0):
             raise ValueError("Repeated fate records that don't match the known X20 pattern")
     first = particles.sort_values("age_hours", kind="stable").drop_duplicates(key, keep="first")
     return particles.loc[sorted(first.index)]
+
+
+# Time stamps in NAME's particle-position files, e.g. "08/01/2019 06:00:00 UTC".
+POSITION_TIME_FORMAT = "%d/%m/%Y %H:%M:%S UTC"
+
+
+def read_particle_positions(path):
+    """Read NAME's particle positions on a time grid (a particle output with a time grid, e.g.
+    ``Trajectories_C1.txt`` written for the future method's trajectory sample).
+
+    The file has a header, then a column-heading line starting ``Puff?``, then one line per
+    particle and output time: ``Puff?, PP Index, Source Index, Source, Release Time, Time,
+    Travel Time`` (seconds), ``X (Lat-Long), Y (Lat-Long), Z (m agl)``, then turbulent velocities
+    and puff spreads (not kept) (dev/notes/name-behaviour.md).
+
+    Args:
+        path: the file.
+
+    Returns:
+        DataFrame: ``source_name``, ``particle_index`` (NAME's per-source number, from 1),
+        ``release_time`` (when the particle was released, UTC), ``time`` (the output time NAME
+        labels the line with, UTC), ``age_hours``, ``lon``, ``lat`` (degrees), ``height`` (m above
+        the model ground).
+
+    Raises:
+        ValueError if the heading is missing, a needed column is missing, the height is not in
+        m agl, or a line is a puff.
+    """
+    with open(path) as f:
+        heading = next((i for i, line in enumerate(f) if line.lstrip().startswith("Puff?")), None)
+    if heading is None:
+        raise ValueError(f"{path}: no column-heading line (starting 'Puff?')")
+    columns = {"Puff?": "puff", "PP Index": "particle_index", "Source": "source_name",
+               "Release Time": "release_time", "Time": "time", "Travel Time": "age_seconds",
+               "X (Lat-Long)": "lon", "Y (Lat-Long)": "lat", "Z (m agl)": "height"}  # fmt: skip
+    # Text columns as categories: a day has ~14 million lines but only ~250 output times, ~1,000
+    # sources and a few thousand release times, so each distinct string is parsed once.
+    raw = pd.read_csv(
+        path, skiprows=heading, skipinitialspace=True, usecols=lambda c: c.strip() in columns,
+        dtype={"Puff?": "category", "Source": "category", "Time": "category",
+               "Release Time": "category"},
+    )  # fmt: skip
+    raw.columns = [columns[c.strip()] for c in raw.columns]
+    missing = set(columns.values()) - set(raw.columns)
+    if missing:
+        raise ValueError(f"{path}: missing columns {sorted(missing)} (height must be in m agl)")
+    if set(raw["puff"].cat.categories.str.strip()) != {"N"}:
+        raise ValueError(f"{path}: puff records found; expected particles only")
+    raw["source_name"] = raw["source_name"].cat.rename_categories(
+        raw["source_name"].cat.categories.str.strip()
+    )
+    times = pd.to_datetime(raw["time"].cat.categories.str.strip(), format=POSITION_TIME_FORMAT)
+    released = pd.to_datetime(
+        raw["release_time"].cat.categories.str.strip(), format=POSITION_TIME_FORMAT
+    )
+    return pd.DataFrame({
+        "source_name": raw["source_name"].astype(str),
+        "particle_index": raw["particle_index"].astype(int),
+        "release_time": released[raw["release_time"].cat.codes.to_numpy()],
+        "time": times[raw["time"].cat.codes.to_numpy()],
+        "age_hours": raw["age_seconds"].astype(float) / 3600.0,
+        "lon": raw["lon"].astype(float),
+        "lat": raw["lat"].astype(float),
+        "height": raw["height"].astype(float),
+    })  # fmt: skip

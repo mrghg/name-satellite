@@ -26,3 +26,23 @@ def test_too_many_threads_for_qos(tmp_path):
         write_job_script(tmp_path / "j", tmp_path, "in.txt", threads=4, qos="standard")
     with pytest.raises(ValueError, match="at most 8 CPU"):
         write_job_script(tmp_path / "j", tmp_path, "in.txt", threads=12, qos="debug")
+
+
+def test_slurm_usage_takes_peak_memory_from_the_job_steps(monkeypatch):
+    import subprocess
+
+    from name_satellite.lotus import slurm_usage
+
+    sacct = (
+        "123|name_day|02:54:10|4|host1||COMPLETED\n"
+        "123.batch|batch|02:54:10|4|host1|18M|COMPLETED\n"
+        "123.0|nameiii|02:54:00|4|host1|20.6G|COMPLETED\n"
+    )
+
+    def fake_run(*args, **kwargs):
+        return subprocess.CompletedProcess(args, 0, stdout=sacct)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    (row,) = slurm_usage([123])
+    assert row == {"job": "123", "name": "name_day", "elapsed": "02:54:10", "cpus": "4",
+                   "node": "host1", "state": "COMPLETED", "max_rss": "20.6G"}  # fmt: skip

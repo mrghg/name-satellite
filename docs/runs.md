@@ -9,7 +9,7 @@ Campaign folders: `/gws/ssde/j25b/acrg/mattrigby/<project>/<campaign>/`.
 
 ## glide-reference-runs
 
-NAME reference runs for the GLIDE model comparison (docs/glide-reference-runs.md)
+NAME reference runs for the GLIDE model comparison (code removed 7 Dec 2026: each campaign names the commit that made it)
 
 | Campaign | Prepared | Status | What | Code | Raw runs |
 |---|---|---|---|---|---|
