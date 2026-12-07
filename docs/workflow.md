@@ -64,6 +64,13 @@ surface-pressure job → that day's main job (`afterok`: a job starts only if th
 succeeded). Job scripts exit non-zero if NAME fails or writes to its error file. `--test` limits
 travel to 1 hour on the debug queue.
 
+Two options exist only to compare set-ups (`docs/method-comparison.md`), never for production:
+`--deep-convection=New` switches on NAME's deep convection (default No, as legacy), and
+`--legacy-levels` releases the legacy way (17 levels, only level 0 moved to the model surface
+(X9), a 19 km domain top (X10), the legacy particle rates; no D21 check). Both are recorded in
+`day.json`, and processing follows them (`release_levels` and `deep_convection` attributes; the
+file's `deviations_applied`/`decisions_applied` drop X9, X10, D19, D21, D22 for legacy levels).
+
 ## 1. Read soundings *(`name_satellite/observations.py`, `l2_files.py`)*
 **In:** one day's University of Leicester OCPR proxy XCH4 file: GOSAT-1 v10.0 or GOSAT-2 v2.0 (ESA
 CCI v7.x for legacy validation). **Out:** a table with one entry per sounding (dims `sounding`,

@@ -74,9 +74,8 @@ from name_satellite.name_output import (
     read_fields_folder,
     read_name_fate_file,
 )
-from name_satellite.prepare import run_settings
+from name_satellite.prepare import comparison_options, levels_and_rates, run_settings
 from name_satellite.release_met import read_release_met, release_met_soundings
-from name_satellite.releases import MODELLED_LEVELS, PARTICLE_RATES
 
 FACES = ("n", "e", "s", "w")
 FACE_NAMES = {"n": "N", "e": "E", "s": "S", "w": "W"}
@@ -151,7 +150,7 @@ def read_day(day_folder, allow_test=False):
     if z_units != "m agl":
         raise ValueError(f"Fate heights are in {z_units}; expected m agl (D24)")
     settings = run_settings(site, day_folder, day, info["threads"], info["test"],
-                            info.get("ukv", False))  # fmt: skip
+                            info.get("ukv", False), **comparison_options(info))  # fmt: skip
     # X20 repeats are one particle time step apart, and a step is never longer than the sync time.
     particles = drop_repeated_fate_records(particles, max_gap_seconds=60.0 * settings.sync_minutes)
     met = read_release_met(output, release_met_soundings(plan))
@@ -367,7 +366,9 @@ def process_day(day_folder, allow_test=False, kernel_variable="xch4_averaging_ke
     day = read_day(day_folder, allow_test)
     obs, plan, members, fields = day["obs"], day["plan"], day["members"], day["fields"]
     product = day["info"]["product"]
-    n_levels = MODELLED_LEVELS[product]
+    # Set-up comparison runs (prepare --legacy-levels) release 17 levels in a 19 km domain.
+    options = comparison_options(day["info"])
+    n_levels, rates = levels_and_rates(product, options["legacy_levels"])
     domain = day["site"].domain
 
     # --- Match sources, groups and soundings by their IDs, never by order. -------------------
@@ -416,7 +417,7 @@ def process_day(day_folder, allow_test=False, kernel_variable="xch4_averaging_ke
 
     # --- 6b: particle fates per release. -------------------------------------------------
     particles = day["particles"]
-    fate = classify_fates(particles, domain.dispersion)
+    fate = classify_fates(particles, day["settings"].domain)  # its top: 19 km for legacy levels
     numbers = plan.loc[source_names.ravel(), "source_number"].to_numpy()
     fates = release_fates(particles, fate, numbers, lat, lon)
     level_shape = (len(group_order), n_levels)
@@ -474,7 +475,8 @@ def process_day(day_folder, allow_test=False, kernel_variable="xch4_averaging_ke
     met = day["met"].set_index("release_group").loc[group_order]
     g = group_index
     s_dim, fp_dim = "sounding_id", "footprint"
-    rates = PARTICLE_RATES[product]
+    if rates is None:  # legacy rule (prepare.levels_and_rates): read them from the plan
+        rates = ordered.groupby("level_number")["particles_per_second"].first().tolist()
     ds = xr.Dataset(
         {
             "srr": ((fp_dim, "latitude", "longitude"), data["srr"]),
@@ -537,6 +539,8 @@ def process_day(day_folder, allow_test=False, kernel_variable="xch4_averaging_ke
             "max_travel_hours": day["settings"].max_age_hours,
             "integration_window": day["settings"].integration,
             "random_seed": day["settings"].random_seed,
+            "deep_convection": day["settings"].deep_convection,
+            "release_levels": "legacy (X9, X10)" if options["legacy_levels"] else "D19, D21",
         },
     )  # fmt: skip
     return ds
@@ -623,6 +627,28 @@ def assemble(parts):
 # Deviations from legacy that new-run files carry (IDs from docs/deviations.md).
 DEVIATIONS_APPLIED = "X1 X4 X5 X6 X7 X9 X10 X11 X14 X17 X18 X20 X21 X22 X24 X25"
 DECISIONS_APPLIED = "D13 D17 D18 D19 D20 D21 D22 D23 D24"
+
+# A set-up comparison run with the legacy release levels (prepare --legacy-levels) does not apply
+# these: it keeps the legacy level 0 replacement (X9), level 17 above a 19 km top (X10) and the
+# legacy particle rates (D22).
+NOT_APPLIED_WITH_LEGACY_LEVELS = {"X9", "X10", "D19", "D21", "D22"}
+
+
+def deviations_applied(ds):
+    """The ``deviations_applied`` attribute for a footprint Dataset (see DEVIATIONS_APPLIED)."""
+    ids = DEVIATIONS_APPLIED.split()
+    if ds.attrs.get("release_levels", "").startswith("legacy"):
+        ids = [i for i in ids if i not in NOT_APPLIED_WITH_LEGACY_LEVELS]
+    return " ".join(ids)
+
+
+def decisions_applied(ds):
+    """The ``decisions_applied`` attribute for a footprint Dataset (see DECISIONS_APPLIED)."""
+    ids = DECISIONS_APPLIED.split()
+    if ds.attrs.get("release_levels", "").startswith("legacy"):
+        ids = [i for i in ids if i not in NOT_APPLIED_WITH_LEGACY_LEVELS]
+    return " ".join(ids)
+
 
 LOSS_ATTRS = {
     "loss_lifetime_hrs": -9.0,
@@ -749,8 +775,8 @@ def write_footprint_file(ds, path):
             "lpdm_native_output_unit": "ppm s",
             "author": "University of Bristol",
             "publication_acknowledgement": "Please acknowledge the Met Office/University of Bristol in any publications that use these files.",  # noqa: E501
-            "deviations_applied": DEVIATIONS_APPLIED,
-            "decisions_applied": DECISIONS_APPLIED,
+            "deviations_applied": deviations_applied(ds),
+            "decisions_applied": decisions_applied(ds),
             "software": "name-satellite",
             "software_commit": software_commit(),
             "created": pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds"),

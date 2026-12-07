@@ -1,5 +1,7 @@
 """Tests for the future method (name_satellite.future): grids, input blocks, end positions."""
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -274,3 +276,16 @@ def test_read_trajectory_file_keys_positions_by_source_and_particle(tmp_path):
     path.write_text("\n".join(["header line"] * 10 + [heading.replace("m agl", "Pa"), *rows]))
     with pytest.raises(ValueError, match="missing columns"):
         read_trajectory_file(path)
+
+
+def test_options_max_age_hours_sets_the_run_length():
+    from name_satellite.domains import GOSAT_BRAZIL
+    from name_satellite.future.setup import MAX_AGE_HOURS, run_settings
+
+    day = pd.Timestamp("2013-01-01")
+    default = run_settings(GOSAT_BRAZIL, Path("/tmp/x"), day, day, Options())
+    assert default.max_age_hours == MAX_AGE_HOURS == 240
+    month = run_settings(GOSAT_BRAZIL, Path("/tmp/x"), day, day, Options(max_age_hours=720))
+    assert month.max_age_hours == 720
+    assert run_settings(GOSAT_BRAZIL, Path("/tmp/x"), day, day,
+                        Options(max_age_hours=720, test=True)).max_age_hours == 1  # fmt: skip
