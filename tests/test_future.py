@@ -1,5 +1,7 @@
 """Tests for the future method (name_satellite.future): grids, input blocks, end positions."""
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -191,3 +193,99 @@ def test_main_job_uses_two_threads_and_memory_by_met_version(tmp_path):
         job = (folder / "job.sbatch").read_text()
         assert f"#SBATCH --mem={memory}\n" in job
         assert "#SBATCH --cpus-per-task=2\n" in job
+
+
+def trajectory_test_plan():
+    """Two releases of 60 s (30/s and 3/s), the later one starting at 15:31."""
+    return pd.DataFrame({
+        "release_start": pd.to_datetime(["2013-01-07 15:01", "2013-01-07 15:31"]),
+        "release_end": pd.to_datetime(["2013-01-07 15:00", "2013-01-07 15:30"]),
+        "particles_per_second": [30, 3],
+    })  # fmt: skip
+
+
+def test_particles_per_release_counts_the_extra_particle():
+    from name_satellite.future.setup import particles_per_release
+
+    assert particles_per_release(trajectory_test_plan()).tolist() == [1801, 181]
+
+
+def test_trajectory_time_grid_covers_every_release_back_to_the_maximum_age():
+    from name_satellite.future.setup import trajectory_time_grid
+
+    t0, n = trajectory_time_grid(trajectory_test_plan(), max_age_hours=240, interval_hours=1)
+    assert t0 == pd.Timestamp("2013-01-07 15:31")  # the latest release start (NAME's sync times)
+    # Particles stop by 15:00 - 240 h = 2012-12-28 15:00: the last grid time with any is 15:31.
+    assert n == 241
+    assert t0 - (n - 1) * pd.Timedelta(hours=1) == pd.Timestamp("2012-12-28 15:31")
+    t0, n = trajectory_time_grid(trajectory_test_plan(), max_age_hours=240, interval_hours=3)
+    assert t0 == pd.Timestamp("2013-01-07 15:31")
+    last = t0 - (n - 1) * pd.Timedelta(hours=3)
+    assert last >= pd.Timestamp("2012-12-28 15:00") > last - pd.Timedelta(hours=3)
+    with pytest.raises(ValueError, match="whole hours"):
+        trajectory_time_grid(trajectory_test_plan(), 240, 0.5)
+
+
+def test_particle_output_block_samples_the_first_k_particles_of_every_release():
+    from types import SimpleNamespace
+
+    from name_satellite.future.setup import particle_output_block
+
+    settings = SimpleNamespace(max_age_hours=240, fate_met=False, fate_z_coord="m agl")
+    plan = trajectory_test_plan()
+    text = particle_output_block(plan, settings, Options(trajectory_particles_per_release=63))
+    lines = text.splitlines()
+    assert "TGridTrajectories, 241, 01:00, 07/01/2013 15:31" in lines[2]
+    header = lines[5].split(", ")
+    fate = dict(zip(header, lines[6].split(", "), strict=True))
+    trajectories = dict(zip(header, lines[7].split(", "), strict=True))
+    assert fate["Output Name"] == "Particles"
+    assert fate["Fate Info?"] == "Yes"
+    assert fate["First Particle"] == fate["Last Particle"] == ""  # every particle
+    assert trajectories["Output Name"] == "Trajectories"
+    assert trajectories["Fate Info?"] == "No"
+    assert (trajectories["First Particle"], trajectories["Last Particle"]) == ("1", "63")
+    assert trajectories["T-Grid"] == "TGridTrajectories"
+    # Off by default: only the fate records, as before.
+    assert "Trajectories" not in particle_output_block(plan, settings, Options())
+    # k must fit the smallest release (181 particles at 3/s for 60 s).
+    with pytest.raises(ValueError, match=r"1\.\.181"):
+        particle_output_block(plan, settings, Options(trajectory_particles_per_release=182))
+
+
+def test_read_trajectory_file_keys_positions_by_source_and_particle(tmp_path):
+    from name_satellite.future.trajectories import read_trajectory_file
+
+    heading = ("Puff?, PP Index, Source Index, Source, Release Time, Time, Travel Time, "
+               "X (Lat-Long), Y (Lat-Long), Z (m agl), U Turb, V Turb, W Turb")  # fmt: skip
+    rows = [
+        "N, 1, 1, SourceID_1, 07/01/2013 14:56:30 UTC, 07/01/2013 14:00:00 UTC, 3390, "
+        "-33.5, -3.2, 250.5, 0, 0, 0",
+        "N, 63, 2, SourceID_2, 07/01/2013 14:56:10 UTC, 07/01/2013 13:00:00 UTC, 6970, "
+        "-34.0, -3.0, 1200.0, 0, 0, 0",
+    ]
+    path = tmp_path / "Trajectories_C1.txt"
+    path.write_text("\n".join(["header line"] * 10 + [heading, *rows]) + "\n")
+    table = read_trajectory_file(path)
+    assert table["source_name"].tolist() == ["SourceID_1", "SourceID_2"]
+    assert table["particle_index"].tolist() == [1, 63]
+    assert table["time"].tolist() == [pd.Timestamp("2013-01-07 14:00"),
+                                      pd.Timestamp("2013-01-07 13:00")]  # fmt: skip
+    assert table["age_hours"].tolist() == pytest.approx([3390 / 3600, 6970 / 3600])
+    assert table["height"].tolist() == [250.5, 1200.0]
+    path.write_text("\n".join(["header line"] * 10 + [heading.replace("m agl", "Pa"), *rows]))
+    with pytest.raises(ValueError, match="missing columns"):
+        read_trajectory_file(path)
+
+
+def test_options_max_age_hours_sets_the_run_length():
+    from name_satellite.domains import GOSAT_BRAZIL
+    from name_satellite.future.setup import MAX_AGE_HOURS, run_settings
+
+    day = pd.Timestamp("2013-01-01")
+    default = run_settings(GOSAT_BRAZIL, Path("/tmp/x"), day, day, Options())
+    assert default.max_age_hours == MAX_AGE_HOURS == 240
+    month = run_settings(GOSAT_BRAZIL, Path("/tmp/x"), day, day, Options(max_age_hours=720))
+    assert month.max_age_hours == 720
+    assert run_settings(GOSAT_BRAZIL, Path("/tmp/x"), day, day,
+                        Options(max_age_hours=720, test=True)).max_age_hours == 1  # fmt: skip

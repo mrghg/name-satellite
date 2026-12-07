@@ -1,5 +1,7 @@
 """Tests for preparing NAME runs from L2 data: l2_files, domains, lotus jobs and prepare."""
 
+import json
+
 import pandas as pd
 import pytest
 import xarray as xr
@@ -9,6 +11,7 @@ from name_satellite import prepare
 from name_satellite.domains import GOSAT_BRAZIL, SITES
 from name_satellite.l2_files import L2FileMissing, l2_url
 from name_satellite.lotus import write_job_script, write_met_restore_job
+from name_satellite.releases import release_layers_pa
 
 
 def test_l2_urls_and_coverage():
@@ -123,3 +126,45 @@ def test_prepare_day_without_l2_file(tmp_path, monkeypatch):
     monkeypatch.setattr(prepare, "download_l2", missing)
     row = prepare.prepare_day("GOSAT-1 v10.0", GOSAT_BRAZIL, "2013-01-06", tmp_path)
     assert row["status"] == "no L2 file"
+
+
+def test_comparison_options_legacy_levels_and_convection(tmp_path, monkeypatch):
+    # Set-up comparison only (--legacy-levels, --deep-convection): 17 levels, level 0 moved to
+    # the model surface and the rest left alone (X9), a 19 km top (X10), deep convection New.
+    l2 = write_l2(
+        tmp_path / "UoL-GHG-L2-CH4-GOSAT-OCPR-20130101-fv10.0.nc",
+        [-10.0, -11.0],
+        [-50.0, -51.0],
+        ["2013-01-01 15:00", "2013-01-01 15:00"],
+        pressure_weight=WEIGHTS,
+    )
+    monkeypatch.setattr(prepare, "download_l2", lambda product, day, cache: l2)
+    row = prepare.prepare_day("GOSAT-1 v10.0", GOSAT_BRAZIL, "2013-01-01", tmp_path / "month",
+                              deep_convection="New", legacy_levels=True)  # fmt: skip
+    assert row["sources"] == 34  # 2 groups x 17 levels
+    run = tmp_path / "month" / "20130101"
+    info = json.loads((run / "day.json").read_text())
+    assert (info["deep_convection"], info["legacy_levels"]) == ("New", True)
+
+    with xr.open_dataset(run / "obs_GOSAT-BRAZIL_20130101.nc") as f:
+        obs = f.load()
+    levels = obs["pressure_levels"].values.astype(float)
+    model = levels[:, 0] * [1.01, 0.99]
+    for name in ["S0001", "S0002"]:
+        # The domain-top pressure is ignored: level 17 lies above the top on purpose (X10).
+        text = surface_pressure_output(name, ["S0001", "S0002"], model * 100, top_pa=7000.0)
+        (run / "surface_pressure" / "output" / f"ReleaseMet_{name}_C1.txt").write_text(text)
+    plan = prepare.write_main_input(run)
+    assert sorted(plan["level_number"].unique()) == list(range(1, 18))
+    expected = [release_layers_pa(levels[i], model[i]) for i in range(2)]
+    groups = obs["sounding_id"].values
+    for i, group in enumerate(groups):
+        mine = plan[plan["release_group"].astype(str) == str(group)].sort_values("level_number")
+        assert mine["z_pa"].to_numpy() == pytest.approx(expected[i][0][:17])
+    # Legacy particle rates: 30/s up to level 12, 3/s above.
+    rates = plan.groupby("level_number")["particles_per_second"].first()
+    assert rates[12] == 30
+    assert rates[13] == 3
+    text = (run / "input.txt").read_text()
+    assert ", 19000.0, Yes," in text  # 19 km domain top
+    assert "Dispersion Domain, New," in text

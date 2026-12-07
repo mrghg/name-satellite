@@ -41,6 +41,7 @@ Command line
 ::
 
     uv run python -m name_satellite.prepare PRODUCT SITE YYYY-MM WORK [--test] [--days=D1,D2,...]
+        [--deep-convection=New] [--legacy-levels]
     uv run python -m name_satellite.prepare "GOSAT-1 v10.0" GOSAT-BRAZIL 2013-01 WORK
     uv run python -m name_satellite.prepare main-input WORK/<month folder>/YYYYMMDD
 
@@ -48,7 +49,12 @@ PRODUCT is a key of ``l2_files.PRODUCTS`` (or ``em27.PRODUCT`` for an EM27/SUN s
 ``EM27-WEY``: hourly soundings from the site's daily files, D31), SITE of ``domains.SITES``. The
 month folder must not exist yet. ``--test``: particles travel 1 hour only, debug queue, to check a
 set-up quickly (lesson of X20); ``processing`` refuses such runs. ``--days=2013-01-01,2013-01-02``:
-prepare only these days of the month. ``main-input`` is what each day's main job runs; it can be run
+prepare only these days of the month. Two options exist only to compare set-ups (the method
+comparison, ``dev/scripts/method_comparison/``), never for production runs:
+``--deep-convection=New`` (or Old) switches on NAME's deep convection (default No, as legacy);
+``--legacy-levels`` releases the legacy way: 17 levels, only level 0 moved to the model surface
+pressure (X9), a 19 km domain top (X10) and the legacy particle rates (``LEGACY_LEVELS``).
+Both are recorded in ``day.json``. ``main-input`` is what each day's main job runs; it can be run
 by hand once the surface-pressure run has finished (it overwrites the files it writes). Then submit
 with ``bash submit.sh`` in the month folder.
 
@@ -67,7 +73,8 @@ Written now, by ``prepare_month``:
   day's main job after that (Slurm ``afterok``: a job starts only if the one before succeeded).
 * ``YYYYMMDD/obs_<SITE>_<YYYYMMDD>.nc``: the observation file (``observations.to_obs``; netCDF, one
   entry per sounding, dim ``sounding_id``). Read by ``write_main_input`` and ``processing``.
-* ``YYYYMMDD/day.json``: product, site, day, threads, test: what was asked. Read by
+* ``YYYYMMDD/day.json``: product, site, day, threads, test (and ``deep_convection``,
+  ``legacy_levels`` when set): what was asked. Read by
   ``write_main_input`` and ``processing``.
 * ``YYYYMMDD/job.sbatch``: the main job (patched NAME, ``met.PATCHED_NAME_DIR``, X20).
 * ``YYYYMMDD/surface_pressure/soundings.csv``: one row per sounding: ``sounding`` (label S0001,
@@ -190,6 +197,13 @@ EM27_CACHE = SCRATCH / "em27_cache"
 MET_ROOT = Path(os.environ.get("NAME_SATELLITE_MET", SCRATCH / "met"))
 THREADS = 4  # about 80% efficient (benchmark, dev/notes/name-behaviour.md)
 
+# The legacy release set-up, for comparing methods only (``--legacy-levels``): 17 levels (X10),
+# the last wholly above the 19 km legacy domain top, with only level 0 replaced by the model
+# surface pressure (X9, as legacy ``use_name_pressure``) and the legacy particle rates (30/s up
+# to level 12, 3/s above: ``releases.particles_per_second``). Production runs use D19, D21, D22.
+LEGACY_LEVELS = 17
+LEGACY_DOMAIN_TOP_M = 19000.0
+
 
 def read_day_table(product, site, day):
     """One day's sounding table (``observations.read_l2`` layout), or None if there is no file.
@@ -236,15 +250,19 @@ def select_soundings(table, site):
     return select(table, latlon_mask(table, site.lat_bounds, site.lon_bounds))
 
 
-def run_settings(site, run_folder, day, threads, test, ukv=False):
+def run_settings(
+    site, run_folder, day, threads, test, ukv=False, deep_convection="No", legacy_levels=False
+):
     """NAME settings for one day's run (legacy defaults apart from the deviations adopted).
 
     The met version must cover from 31 days before ``day`` to the day after (30-day travel plus
     margin); output goes to ``run_folder/output``, met to ``MET_ROOT/<met version>``. With
     ``test`` the particles travel 1 hour only. With ``ukv`` (D32), UKV met (``MET_ROOT/<UKV
     version>``) is used where it covers a particle, nested inside the global met; only for sites
-    in the EUROPE domain. ``processing.read_day`` calls this again to record the settings in the
-    footprint file, so it must stay deterministic.
+    in the EUROPE domain. ``deep_convection`` ("No", "Old", "New") and ``legacy_levels`` (the
+    19 km legacy domain top) are for comparing set-ups only (module docstring).
+    ``processing.read_day`` calls this again to record the settings in the footprint file, so
+    it must stay deterministic.
 
     Raises:
         ValueError (``met.met_version_for_period``, ``met.ukv_version_for_period``) if no single
@@ -272,19 +290,36 @@ def run_settings(site, run_folder, day, threads, test, ukv=False):
         nested = {"nested_met_version": ukv_version,
                   "nested_met_folder": str(MET_ROOT / ukv_version.name),
                   "global_partitions": partitions}  # fmt: skip
+    domain = site.domain.dispersion
+    if legacy_levels:
+        domain = dataclasses.replace(domain, z_max_m_agl=LEGACY_DOMAIN_TOP_M)
     settings = RunSettings(
         run_name=run_folder.name,
         output_folder=str(run_folder / "output"),
         grid=site.domain.grid,
-        domain=site.domain.dispersion,
+        domain=domain,
         met_version=met_version,
         met_folder=str(MET_ROOT / met_version.name),
         threads=threads,
+        deep_convection=deep_convection,
         **nested,
     )
     if test:
         settings = dataclasses.replace(settings, max_age_hours=1)
     return settings
+
+
+def comparison_options(info):
+    """The set-up comparison options recorded in a ``day.json`` (defaults when absent)."""
+    return {"deep_convection": info.get("deep_convection", "No"),
+            "legacy_levels": info.get("legacy_levels", False)}  # fmt: skip
+
+
+def levels_and_rates(product, legacy_levels):
+    """(number of modelled levels, particle rates per level) for a product and release set-up."""
+    if legacy_levels:
+        return LEGACY_LEVELS, None  # None: the legacy rule (releases.particles_per_second)
+    return MODELLED_LEVELS[product], PARTICLE_RATES[product]
 
 
 def release_boxes(obs):
@@ -318,7 +353,17 @@ def grouped_release_plan(
     return plan, members
 
 
-def prepare_day(product, site, day, month_folder, threads=THREADS, test=False, ukv=False):
+def prepare_day(
+    product,
+    site,
+    day,
+    month_folder,
+    threads=THREADS,
+    test=False,
+    ukv=False,
+    deep_convection="No",
+    legacy_levels=False,
+):
     """Prepare one day: observation file, surface-pressure run and the main job.
 
     Writes the day folder ``month_folder/YYYYMMDD`` (see the module docstring), but only if the
@@ -334,6 +379,7 @@ def prepare_day(product, site, day, month_folder, threads=THREADS, test=False, u
         threads: OpenMP threads (= CPUs) of the main run.
         test: 1-hour travel and the debug queue.
         ukv: nest UKV met inside the global met (D32; EUROPE domain only).
+        deep_convection, legacy_levels: set-up comparison only (module docstring).
 
     Returns:
         A summary dict (one row of summary.csv).
@@ -343,6 +389,8 @@ def prepare_day(product, site, day, month_folder, threads=THREADS, test=False, u
         run cannot sample more), or a met-version change falls in the day's met period.
     """
     day = pd.Timestamp(day)
+    if legacy_levels and product in COLUMN_GASES:
+        raise ValueError(f"--legacy-levels is for the satellite products, not {product}")
     row = {"day": f"{day:%Y-%m-%d}", "status": "", "l2_soundings": 0, "soundings": 0, "sources": 0}
     table = read_day_table(product, site, day)
     if table is None:
@@ -363,22 +411,24 @@ def prepare_day(product, site, day, month_folder, threads=THREADS, test=False, u
     write_obs_file(table, run_folder / f"obs_{site.name}_{day:%Y%m%d}.nc")
     info = {"product": product, "site": site.name, "day": f"{day:%Y-%m-%d}", "threads": threads,
             "test": test, "ukv": ukv, "prepared_with": code_version()}  # fmt: skip
+    if deep_convection != "No" or legacy_levels:
+        info.update(deep_convection=deep_convection, legacy_levels=legacy_levels)
     (run_folder / "day.json").write_text(json.dumps(info, indent=2) + "\n")
 
     # Provisional plans from the retrieval's own levels: times and positions are final (only the
     # pressures change, D19). Per sounding: where the met-only run samples. Grouped (D20): the
     # number of releases and the run timing.
     obs = to_obs(table)
-    n_levels = MODELLED_LEVELS[product]
+    n_levels, rates = levels_and_rates(product, legacy_levels)
     seconds = RELEASE_SECONDS.get(product, 60)
     sounding_plan = build_release_plan(obs, n_levels=n_levels,
                                        footprint_diameter_km=site.footprint_km,
                                        box_degrees=release_boxes(obs),
                                        release_seconds=seconds)  # fmt: skip
-    plan, members = grouped_release_plan(obs, site, n_levels,
-                                         particle_rates=PARTICLE_RATES[product],
+    plan, members = grouped_release_plan(obs, site, n_levels, particle_rates=rates,
                                          release_seconds=seconds)  # fmt: skip
-    settings = run_settings(site, run_folder, day, threads, test, ukv)
+    settings = run_settings(site, run_folder, day, threads, test, ukv, deep_convection,
+                            legacy_levels)  # fmt: skip
     qos = "debug" if test else "standard"
 
     # The met-only run: model surface pressure at each sounding.
@@ -469,18 +519,24 @@ def write_main_input(run_folder):
     )
     surface.to_csv(run_folder / "surface_pressure.csv", index=False)
     levels = obs["pressure_levels"].values
-    scaled = np.array([scale_to_model_surface(levels[p], surface["release_surface_hpa"].iloc[p])
-                       for p in range(len(surface))])  # fmt: skip
-    n_levels = MODELLED_LEVELS[info["product"]]
-    check_modelled_levels(obs, scaled, surface["domain_top_hpa"].to_numpy(), n_levels)
-    rates = PARTICLE_RATES[info["product"]]
+    options = comparison_options(info)
+    n_levels, rates = levels_and_rates(info["product"], options["legacy_levels"])
+    if options["legacy_levels"]:
+        # Legacy (X9): only level 0 moves to the model surface; the other levels stay where the
+        # retrieval put them. No D21 check: level 17 lies above the 19 km top on purpose (X10).
+        scaled = levels.astype(float).copy()
+        scaled[:, 0] = surface["model_hpa"].to_numpy()
+    else:
+        scaled = np.array([scale_to_model_surface(levels[p], surface["release_surface_hpa"].iloc[p])
+                           for p in range(len(surface))])  # fmt: skip
+        check_modelled_levels(obs, scaled, surface["domain_top_hpa"].to_numpy(), n_levels)
     seconds = RELEASE_SECONDS.get(info["product"], 60)
     plan, members = grouped_release_plan(obs, site, n_levels, pressure_levels_hpa=scaled,
                                          particle_rates=rates, release_seconds=seconds)  # fmt: skip
     members.to_csv(run_folder / "release_groups.csv", index=False)
     plan.to_csv(run_folder / "release_plan.csv", index=False)
     settings = run_settings(site, run_folder, day, info["threads"], info["test"],
-                            info.get("ukv", False))  # fmt: skip
+                            info.get("ukv", False), **options)  # fmt: skip
     weights = species = None
     if info["product"] in COLUMN_GASES:
         # One NAME species per sounding and gas (D33): the releases emit them at the soundings'
@@ -497,7 +553,16 @@ def write_main_input(run_folder):
 
 
 def prepare_month(
-    product, site_name, month, work, threads=THREADS, test=False, days=None, ukv=False
+    product,
+    site_name,
+    month,
+    work,
+    threads=THREADS,
+    test=False,
+    days=None,
+    ukv=False,
+    deep_convection="No",
+    legacy_levels=False,
 ):
     """Prepare every day of ``month`` ("YYYY-MM"), or only ``days`` (dates in the month).
 
@@ -513,6 +578,7 @@ def prepare_month(
         days: optional list of dates in the month.
         ukv: nest UKV met inside the global met (D32): month folder name ends in ``_UKV``, and
             a second restore job (``restore_met_ukv.sbatch``) restores the UKV met.
+        deep_convection, legacy_levels: set-up comparison only (module docstring).
 
     Returns:
         The summary table (DataFrame, as summary.csv).
@@ -536,7 +602,8 @@ def prepare_month(
         if not chosen.isin(all_days).all():
             raise ValueError(f"Days {list(days)} are not all in {month}")
         all_days = chosen
-    rows = [prepare_day(product, site, day, month_folder, threads, test, ukv) for day in all_days]
+    rows = [prepare_day(product, site, day, month_folder, threads, test, ukv, deep_convection,
+                        legacy_levels) for day in all_days]  # fmt: skip
     summary = pd.DataFrame(rows)
     summary.to_csv(month_folder / "summary.csv", index=False)
     prepared = summary[summary["status"] == "prepared"]
@@ -601,6 +668,10 @@ if __name__ == "__main__":
         write_main_input(args[1])
     else:
         days = [a.removeprefix("--days=") for a in sys.argv[1:] if a.startswith("--days=")]
+        convection = [a.removeprefix("--deep-convection=") for a in sys.argv[1:]
+                      if a.startswith("--deep-convection=")]  # fmt: skip
         prepare_month(*args[:4], test="--test" in sys.argv[1:],
                       days=days[0].split(",") if days else None,
-                      ukv="--ukv" in sys.argv[1:])  # fmt: skip
+                      ukv="--ukv" in sys.argv[1:],
+                      deep_convection=convection[0] if convection else "No",
+                      legacy_levels="--legacy-levels" in sys.argv[1:])  # fmt: skip

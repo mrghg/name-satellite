@@ -142,6 +142,12 @@ can be aggregated to 1° or 2.5° later, finer detail cannot be recovered withou
 the 0.1° box instead costs 25× the cells and NAME memory (~80 MB per release group). Decision:
 three levels, unless the inversion will never solve below 2.5° at 500–2,800 km.
 
+### Particle trajectories (optional)
+
+The runs can also write the hourly positions of a sample of particles (the first *k* of every
+release; *k* = 63 gives ~1,000 tracks per sounding column) for people who want to look at the
+tracks themselves; the footprints are unchanged. See `trajectories.md`.
+
 ## Batching releases
 
 If per-group fine grids are cheap, runs should be batched by **time**, not space: the shared cost

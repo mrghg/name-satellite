@@ -132,6 +132,25 @@ repository.
 - `Land Fraction` at a point is the missing value (-3.402823E+38) with Mk10 met; `Topography`
   works (Mace Head 1.32 m).
 
+### Only some particles, and output times between sync times (4 Dec 2026, patched 8.7.1, Mk6)
+1-h smoke test of 7 Jan 2013 (GOSAT-BRAZIL, 944 sources, jobs 11446311/2; future method):
+- **`First Particle`, `Last Particle`** (columns of the particle-output block, B01) limit the
+  output to those particle indices *of each source* when `Source` is blank: `1` and `63` wrote
+  `PP Index` 1–63 (inclusive) for every source, and the file header says "Particle details for
+  particle indices in the range 1 to 63". Left blank on the fate row of the same block, the fate
+  records still covered every particle.
+- Index 1 is the first particle released (the latest time in a back-run), so indices 1..k are
+  the first k/rate seconds of a release (2 s at 30/s, 21 s at 3/s).
+- **Positions are written only at sync times.** The sync times count back from the run's start
+  (the latest source start) in steps of the sync time. A grid time between two sync times is
+  written at the next sync time back but **labelled with the grid time**: with a run starting at
+  16:45 and 6-min sync, lines labelled 15:00 had `Release Time - Travel Time` = 14:57:00 for every
+  live particle. Put grid times on sync times (e.g. T0 = the latest source start, dt a multiple
+  of the sync time); then the labels are exact (checked: `Release Time - Travel Time` = label).
+- Adding this output did not change the particles: the fate records of runs with and without it
+  were the same lines (in a different order), and 47 fields values of 119 files differed in the
+  7th significant figure (at most 9e-7 relative; summation order with 2 threads).
+
 ## Pressure sources and identical sources (2026-11-16, GLIDE tests 2 and 3, Mk10)
 - A `Cuboid` source in `Pa` spreads particles evenly in pressure (job 2296900, Lamont 950-100 hPa:
   flat histogram of starting pressure; 49.8% below the middle pressure).
@@ -204,3 +223,12 @@ Same input (Fixed seed, 24 one-hour sources at Mace Head, 240 h, EUR box): ident
 for all 518,424 particles (as sets of source, age and position); footprints identical except one
 value of 24 x 44,361, which differs in the 7th significant figure (10.50166 vs 10.50167 ppm s).
 Two runs of the patched build with the same input are bit-identical (jobs 2306225, 2306226).
+
+## No chemistry or decay in back-runs (5 Dec 2026, from the NAME docs; not tested)
+
+NAME's User Guide (A01 §1.2.7.3, running backwards in time) limits back-runs to an inert tracer:
+radioactive decay and chemistry are ignored when running backwards. A chemical loss such as
+CH4 + OH therefore cannot go into our footprint runs; the method comparison applies it to the
+background afterwards (`docs/method-comparison.md`, loss to OH). Whether the "agent decay"
+options (UV loss rate, power-law decay) are also ignored backwards is not documented or tested.
+Details in the `name-jasmin` skill (`references/input-syntax.md`).

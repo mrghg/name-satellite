@@ -82,8 +82,10 @@ ROUNDED = ("srr_fine", "srr_medium", "srr_coarse", "end_positions")
 # ---------------------------------------------------------------------------------------------
 
 
-def read_run(day_folder, allow_test=False):
+def read_run(day_folder, allow_test=False, with_fields=True):
     """Everything ``process_day`` needs from one day's run folder (see the module docstring).
+
+    ``with_fields=False`` skips the fields files (``future.trajectories`` needs only the rest).
 
     Raises:
         ValueError for a test run (unless ``allow_test``) or a missing fields file.
@@ -121,7 +123,7 @@ def read_run(day_folder, allow_test=False):
         species = pd.read_csv(day_folder / "species.csv", dtype=str)
         species = species.set_index("sounding_id")["species"]
     fields = {}
-    for grid in [*boxes["fine_grid"], *boxes["medium_grid"], "HGridC"]:
+    for grid in [*boxes["fine_grid"], *boxes["medium_grid"], "HGridC"] if with_fields else []:
         files = list((day_folder / "output").glob(f"Fields_{grid}_C1_T1_*.txt"))
         if len(files) != 1:
             raise ValueError(f"{day_folder}: expected one fields file for {grid}, found {files}")
@@ -219,7 +221,9 @@ def process_day(day_folder, allow_test=False):
     if len(durations) != 1:
         raise ValueError(f"Releases of different durations: {durations}")
     release_seconds = float(durations[0])
-    max_age_hours = 1 if run["info"]["options"]["test"] else MAX_AGE_HOURS
+    # Runs prepared before Options.max_age_hours existed travelled MAX_AGE_HOURS.
+    options = run["info"]["options"]
+    max_age_hours = 1 if options["test"] else options.get("max_age_hours", MAX_AGE_HOURS)
 
     sounding_ids = [str(s) for s in obs["sounding_id"].values]
     group_of = members.set_index("sounding_id")["release_group"]
