@@ -180,7 +180,7 @@ def release_layers_pa(pressure_levels_hpa, surface_pressure_hpa=None):
 # (layer 16's top, about 65 hPa, is ~1 km below the domain top over Brazil). Levels above use the
 # retrieval's prior in the inversion (Ganesan et al. 2017). The legacy runs released 17 (X10).
 # EM27/SUN (``em27``, D31): its 20 levels are made so that levels 0-15 run from the surface to
-# 100 hPa (layer top ~70 hPa, ~18 km above the UK sites).
+# 100 hPa (layer top 75 hPa, ~18 km above the UK sites).
 MODELLED_LEVELS = {"GOSAT-1 v10.0": 16, "GOSAT-2 v2.0": 16, "EM27 PROFFAST v2.4": 16}
 # Safety net for other retrievals: the modelled levels must carry at least this much of each
 # sounding's column weight (pressure weight x averaging kernel). Jan 2013 GOSAT-1 v10: min 0.884,

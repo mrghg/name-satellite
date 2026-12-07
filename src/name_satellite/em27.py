@@ -7,13 +7,13 @@ Where this sits (see docs/workflow.md, decision D31)
     ->  ``processing.process_day`` once per species  ->  ``legacy_layout`` (legacy-format files)
 
 The instruments (EM27/SUN, PROFFAST v2.4 retrievals from the NCEO/University of Leicester UK
-network, Humpage et al. 2024) stand at fixed sites and measure every 1-3 minutes in sunshine. Each
-daily file ``<site folder>/gemini_uk_SN<serial>_<code>_<YYMMDD>.nc`` holds, per measurement, the
-column-average dry mole fractions XCH4, XCO2, XCO (ppm) with their uncertainties, surface pressure
-``gndP`` (hPa), a quality flag (1 = good) and column averaging kernels on 49 levels; per day, the
-pressure grid of those levels (hPa, surface first) and the prior profiles. The files' time
-calendar is written "proleptic gregorian" (with a space), which xarray rejects, so times are
-decoded here (seconds since 1970-01-01 UTC).
+network, GEMINI-UK: Kurganskiy et al. 2025, AMT 18, 7525) stand at fixed sites and measure every
+1-3 minutes in sunshine. Each daily file ``<site folder>/gemini_uk_SN<serial>_<code>_<YYMMDD>.nc``
+holds, per measurement, the column-average dry mole fractions XCH4, XCO2, XCO (ppm) with their
+uncertainties, surface pressure ``gndP`` (hPa), a quality flag (1 = good) and column averaging
+kernels on 49 levels; per day, the pressure grid of those levels (hPa, surface first) and the
+prior profiles. The files' time calendar is written "proleptic gregorian" (with a space), which
+xarray rejects, so times are decoded here (seconds since 1970-01-01 UTC).
 
 What this module makes (``day_table``)
 --------------------------------------
