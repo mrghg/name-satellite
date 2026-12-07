@@ -36,7 +36,8 @@ values are passed explicitly from `LEGACY`.
 
 ## How the improved track works
 
-**To run it and inspect every file on the way, follow [docs/run-a-day.md](docs/run-a-day.md).**
+**To run it and inspect every file on the way, follow [docs/run-a-day.md](docs/run-a-day.md)**
+(EM27/SUN sites: then [docs/run-a-day-em27.md](docs/run-a-day-em27.md)).
 The full description of each step is in [docs/workflow.md](docs/workflow.md).
 
 1. **Read retrievals** (`observations.py`, `l2_files.py`). Download a day's University of

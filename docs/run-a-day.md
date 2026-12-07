@@ -1,7 +1,8 @@
 # Running one day end to end, and checking every file
 
-This guide runs the whole new-run workflow for one day and shows what to look at after each step.
-The example is the one we tested: **GOSAT-1 v10.0 over GOSAT-BRAZIL, 1 January 2013** (46
+This guide runs the improved track ([tracks.md](tracks.md)) for one satellite day and shows what
+to look at after each step. For a ground-based EM27/SUN site, read this first and then
+[run-a-day-em27.md](run-a-day-em27.md), which covers what differs. The example is the one we tested: **GOSAT-1 v10.0 over GOSAT-BRAZIL, 1 January 2013** (46
 soundings, 22 release groups, 352 NAME releases). [workflow.md](workflow.md) explains what each
 step does and why; the module docstrings give the details.
 
@@ -25,7 +26,7 @@ Then, on a sci node (e.g. `sci-vm-01`):
 git clone git@github.com:mrghg/name-satellite.git   # private: ask Matt for access; any folder works
 cd name-satellite
 uv sync
-uv run pytest -q          # ~25 s; tests that need reference data skip without them
+uv run pytest -q          # ~40 s; tests that need reference data skip without them
 ```
 
 Working files go in scratch, not your home folder (a day of NAME output is about 0.6 GB; scratch
@@ -65,7 +66,7 @@ The month folder is `$WORK/GOSAT-BRAZIL_GOSAT-1_v10.0_201301/`. Check:
 |---|---|
 | `summary.csv` | one row per day: L2 soundings in the file (2,179), soundings kept (46), NAME releases (352), release groups (22), met version and the met period needed |
 | `20130101/obs_GOSAT-BRAZIL_20130101.nc` | **the processed L2 observations**, one entry per sounding (below) |
-| `20130101/day.json` | product, site, day, threads, test flag (what was asked) |
+| `20130101/day.json` | product, site, day, threads, test and UKV flags (what was asked), and `prepared_with`, the code version |
 | `20130101/surface_pressure/soundings.csv`, `input.txt` | the met-only NAME run: one sample point per sounding, at its position and minute |
 | `restore_met.sbatch`, `20130101/surface_pressure/job.sbatch`, `20130101/job.sbatch`, `submit.sh` | the three jobs and the script that chains them |
 

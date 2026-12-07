@@ -208,6 +208,7 @@ files' lossy rounding (`least_significant_digit`), which biases column totals lo
 `rounding="none"` stores full float32 values and is the setting for improved footprints written in the legacy layout (X7, `legacy_layout`).
 
 ## Ground-based EM27/SUN columns (`em27.py`, `legacy_layout.py`; D31)
+To run one day and check every file: [run-a-day-em27.md](run-a-day-em27.md).
 The UK EM27/SUN network's daily COCCON (PROFFAST) files go through the same runs as a satellite
 product (`PRODUCT` = `"EM27 PROFFAST v2.4"`, `SITE` = `EM27-<CODE>`, e.g. `EM27-WEY`, in the EUROPE
 domain). Instead of downloading an L2 file, `prepare` reads the site's files of the day (copied to
