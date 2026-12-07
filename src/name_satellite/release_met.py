@@ -247,6 +247,20 @@ def _printed_pressure(z_label):
     return float(number)
 
 
+def _printed_pressure_tolerance_pa(pressure_pa):
+    """Largest difference (Pa) between a requested pressure and NAME's label for it.
+
+    NAME prints 7 significant figures: 0.01 Pa resolution below 100000 Pa, 0.1 Pa above, so
+    rounding is up to half of that. It also holds the level in single precision (spacing
+    0.0078 Pa near 1e5 Pa): measured on 22 May 2025 at Guernsey, 99826.347 Pa was printed as
+    99826.34 and 99849.223 Pa as 99849.23, 0.007-0.008 Pa off. Tolerance = half the printed
+    resolution + 0.01 Pa: 0.015 Pa below 100000 Pa, 0.06 Pa above. A fixed 0.06 Pa could not
+    tell apart two EM27 hours whose surface pressures differ by 0.03 Pa (S0002 and S0004 there).
+    """
+    resolution = 10.0 ** (np.floor(np.log10(abs(pressure_pa))) - 6)  # 7 significant figures
+    return resolution / 2 + 0.01
+
+
 def read_release_met(output_folder, soundings, quantities=QUANTITIES):
     """Met at each sounding's own position, level-1 pressure and time.
 
@@ -281,11 +295,12 @@ def read_release_met(output_folder, soundings, quantities=QUANTITIES):
                 printed = columns.loc[of_request, "z"].map(_printed_pressure)
                 distance = (printed - s.z_pa).abs()
                 column = distance.idxmin()
-                # 7 significant figures: within 0.05 Pa; no other level that close, unless it is
-                # printed identically: then it is the same point (same place and time, pressures
-                # within 0.1 Pa), e.g. two EM27 hours with almost equal surface pressure.
-                close = printed[distance < 0.06]
-                if distance.min() > 0.06 or len(set(close)) > 1:
+                # The printed level is within the tolerance of the requested one; no other level
+                # is that close, unless it is printed identically: then it is the same point
+                # (same place and time), e.g. two EM27 hours with almost equal surface pressure.
+                tolerance = _printed_pressure_tolerance_pa(s.z_pa)
+                close = printed[distance <= tolerance]
+                if distance.min() > tolerance or len(set(close)) > 1:
                     raise ValueError(f"{s.sounding}: can't identify level {s.z_pa} Pa")
             row[name] = values.loc[s.sounding, column]
         results.append(row)

@@ -25,6 +25,7 @@ Satellite footprints with the legacy-reproducing and improved workflow (docs/pla
 | Campaign | Prepared | Status | What | Code | Raw runs |
 |---|---|---|---|---|---|
 | `GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_testday-2026-11-12` | 2026-11-12 | complete | GOSAT-BRAZIL, GOSAT-1 v10.0, 1 Jan 2013: first full test day of the improved workflow | `ab124f3` | on-scratch |
+| `GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_method-comparison-2026-12-04` | 2026-12-04 | complete | GOSAT-BRAZIL, GOSAT-1 v10.0, 1 Jan 2013: legacy, improved and future set-ups, one change at a time (runs A-E) | `8677871da767d8b30fbb22f5297e67ee7a98ef76` | on-scratch |
 
 ## name-satellite-future
 
@@ -36,7 +37,7 @@ Satellite footprints with the experimental future method (docs/future/)
 | `profiling-2026-11-26` | 2026-11-26 | complete | Run-cost profiling on January 2013: split runs, threads, contention, multi-day, global grid only | `77fb651` | on-scratch |
 | `GOSAT-BRAZIL_GOSAT-1_v10.0_201308_test-2026-11-27` | 2026-11-27 | complete | GOSAT-BRAZIL, 14 and 15 Aug 2013: first part of each day on Mk7 met | `77fb651` | on-scratch |
 | `species-layout-test-2026-11-27` | 2026-11-27 | complete | One species per sounding vs one species per release: 7 Jan 2013 part 4 (1 h and 10 days) | `77fb651` | on-scratch |
-| `GOSAT-BRAZIL_GOSAT-1_v10.0_20130107_trajectories-2026-12-04` | 2026-12-04 | in-progress | GOSAT-BRAZIL, GOSAT-1 v10.0, 7 Jan 2013: species layout with hourly trajectories (63 particles per release) | `aa1af062643a5c4cbcecd11fb911be652022e717` | on-scratch |
+| `GOSAT-BRAZIL_GOSAT-1_v10.0_20130107_trajectories-2026-12-04` | 2026-12-04 | complete | GOSAT-BRAZIL, GOSAT-1 v10.0, 7 Jan 2013: species layout with hourly trajectories (63 particles per release) | `aa1af062643a5c4cbcecd11fb911be652022e717` | on-scratch |
 
 ## name-em27
 
@@ -44,4 +45,6 @@ Column footprints for the UK EM27/SUN ground-based network (D31, docs/workflow.m
 
 | Campaign | Prepared | Status | What | Code | Raw runs |
 |---|---|---|---|---|---|
-| `EM27-WEY_20250512_ukv-species-test-2026-12-02` | 2026-12-02 | complete | EM27/SUN Weybourne, 12 May 2025: UKV nested in global met, one species per column and gas | `0717508` | in-campaign-folder |
+| `EM27-WEY_20250512_ukv-global-per-release-2026-12-02` | 2026-12-02 | complete | EM27/SUN Weybourne, 12 May 2025: global met vs UKV in global met, one NAME source per release | `ce91a15932b60e18f42cfbf657e076db0261f3bb` | in-campaign-folder |
+| `EM27-WEY_20250512_ukv-species-test-2026-12-02` | 2026-12-02 | superseded | EM27/SUN Weybourne, 12 May 2025: UKV nested in global met, one species per column and gas | `0717508` | deleted |
+| `EM27-WEY-GUE_202505_dense-days-2026-12-06` | 2026-12-06 | complete | EM27/SUN Weybourne and Guernsey, May 2025: the data-dense days, for the diurnal cycle | `e16537f01863b196c201ad52ea945b7f2682037a` | in-campaign-folder |
