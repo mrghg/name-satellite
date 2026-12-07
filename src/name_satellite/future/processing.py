@@ -410,7 +410,7 @@ def write_file(ds, path):
         ds[name].attrs.update(long_name=long_name, **({"units": units} if units else {}))
     ds.attrs.update(
         title="NAME column footprints on nested grids (future method; draft)",
-        layout="docs/future/file-format.md (name-satellite, branch future-method)",
+        layout="docs/future/file-format.md (name-satellite)",
         software="name-satellite",
         software_commit=software_commit(),
         created=pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds"),

@@ -22,6 +22,7 @@ is not empty, so the jobs that depend on it do not start. Check a failed day wit
 ``sacct`` and those files.
 """
 
+import subprocess
 from pathlib import Path
 
 from name_satellite.met import NAME_DIR, NAME_GWS
@@ -193,3 +194,44 @@ def write_met_restore_job(
     path = Path(path)
     path.write_text(text)
     return path
+
+
+def slurm_usage(job_ids):
+    """Wall time, CPUs, node and peak memory of finished Slurm jobs (``sacct``), for run records.
+
+    Args:
+        job_ids: Slurm job IDs.
+
+    Returns:
+        A list of dicts, one per job: ``job``, ``name``, ``elapsed`` (Slurm's text, e.g.
+        "02:54:10"), ``cpus``, ``node``, ``state`` and ``max_rss`` (the largest MaxRSS of the job's
+        steps, Slurm's text, e.g. "20.6G"; NAME's memory is in its step, not the job line).
+    """
+    out = subprocess.run(
+        [
+            "sacct", "-n", "-P", "-j", ",".join(str(j) for j in job_ids),
+            "-o", "JobID,JobName,Elapsed,AllocCPUS,NodeList,MaxRSS,State",
+        ],
+        capture_output=True, text=True, check=True,
+    ).stdout  # fmt: skip
+    rows = {}
+    peak = {}
+    for line in out.splitlines():
+        job, name, elapsed, cpus, node, rss, state = line.split("|")
+        if "." in job:  # a job step (.batch, .extern, .0): NAME's memory is in its step
+            if rss:
+                peak[job.split(".")[0]] = max(peak.get(job.split(".")[0], ""), rss, key=_kilobytes)
+            continue
+        rows[job] = {"job": job, "name": name, "elapsed": elapsed, "cpus": cpus, "node": node,
+                     "state": state}  # fmt: skip
+    for job, row in rows.items():
+        row["max_rss"] = peak.get(job, "")
+    return list(rows.values())
+
+
+def _kilobytes(rss):
+    """Slurm's MaxRSS text (e.g. "5023852K", "18M") in kB, for comparing."""
+    if not rss:
+        return 0.0
+    scale = {"K": 1.0, "M": 1024.0, "G": 1024.0**2}.get(rss[-1], 1.0 / 1024.0)
+    return float(rss.rstrip("KMG")) * scale

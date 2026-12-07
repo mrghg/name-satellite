@@ -253,8 +253,8 @@ def test_particle_output_block_samples_the_first_k_particles_of_every_release():
         particle_output_block(plan, settings, Options(trajectory_particles_per_release=182))
 
 
-def test_read_trajectory_file_keys_positions_by_source_and_particle(tmp_path):
-    from name_satellite.future.trajectories import read_trajectory_file
+def test_read_particle_positions_keys_positions_by_source_and_particle(tmp_path):
+    from name_satellite.name_output import read_particle_positions
 
     heading = ("Puff?, PP Index, Source Index, Source, Release Time, Time, Travel Time, "
                "X (Lat-Long), Y (Lat-Long), Z (m agl), U Turb, V Turb, W Turb")  # fmt: skip
@@ -266,7 +266,7 @@ def test_read_trajectory_file_keys_positions_by_source_and_particle(tmp_path):
     ]
     path = tmp_path / "Trajectories_C1.txt"
     path.write_text("\n".join(["header line"] * 10 + [heading, *rows]) + "\n")
-    table = read_trajectory_file(path)
+    table = read_particle_positions(path)
     assert table["source_name"].tolist() == ["SourceID_1", "SourceID_2"]
     assert table["particle_index"].tolist() == [1, 63]
     assert table["time"].tolist() == [pd.Timestamp("2013-01-07 14:00"),
@@ -275,7 +275,7 @@ def test_read_trajectory_file_keys_positions_by_source_and_particle(tmp_path):
     assert table["height"].tolist() == [250.5, 1200.0]
     path.write_text("\n".join(["header line"] * 10 + [heading.replace("m agl", "Pa"), *rows]))
     with pytest.raises(ValueError, match="missing columns"):
-        read_trajectory_file(path)
+        read_particle_positions(path)
 
 
 def test_options_max_age_hours_sets_the_run_length():

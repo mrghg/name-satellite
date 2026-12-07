@@ -2,7 +2,7 @@
 
 Where this sits
 ---------------
-    set-up code (``prepare``, ``future.setup``, ``glide_runs.prepare``) writes each run with
+    set-up code (``prepare``, ``future.setup``) writes each run with
     ``code_version()`` -> LOTUS2 -> outputs in a **campaign folder** on the ACRG GWS, described by
     its ``campaign.yaml`` -> **this module** collects every ``campaign.yaml`` into the index in the
     repository (``docs/run-catalogue.yaml``) and a readable table (``docs/runs.md``).
@@ -49,7 +49,7 @@ TABLE = REPOSITORY / "docs" / "runs.md"
 # Project folders under ROOT, and what they hold. Other folders under ROOT are not scanned.
 PROJECTS = {
     "glide-reference-runs": "NAME reference runs for the GLIDE model comparison "
-    "(docs/glide-reference-runs.md)",
+    "(code removed 7 Dec 2026: each campaign names the commit that made it)",
     "name-satellite": "Satellite footprints with the legacy-reproducing and improved workflow "
     "(docs/plan.md)",
     "name-satellite-future": "Satellite footprints with the experimental future method "

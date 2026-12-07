@@ -2,7 +2,8 @@
 # `uv run python -m name_satellite.run_catalogue update`: do not edit by hand.
 root: /gws/ssde/j25b/acrg/mattrigby
 projects:
-  glide-reference-runs: NAME reference runs for the GLIDE model comparison (docs/glide-reference-runs.md)
+  glide-reference-runs: 'NAME reference runs for the GLIDE model comparison (code removed 7 Dec 2026:
+    each campaign names the commit that made it)'
   name-satellite: Satellite footprints with the legacy-reproducing and improved workflow (docs/plan.md)
   name-satellite-future: Satellite footprints with the experimental future method (docs/future/)
   name-em27: Column footprints for the UK EM27/SUN ground-based network (D31, docs/workflow.md)

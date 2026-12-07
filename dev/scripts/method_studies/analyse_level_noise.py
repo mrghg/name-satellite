@@ -29,9 +29,9 @@ import pandas as pd
 import xarray as xr
 
 from name_satellite.footprints import footprint_from_mixing_ratio, grid_cell_area_m2
+from name_satellite.legacy.compare import coarsen
+from name_satellite.legacy.refdata import ref_path
 from name_satellite.name_output import read_fields, read_name_fate_file
-from name_satellite.validation.compare import coarsen
-from name_satellite.validation.refdata import ref_path
 
 LEVELS = 17  # released by the stage 1 runs
 COMPARE = 16  # levels modelled by new runs (D21)

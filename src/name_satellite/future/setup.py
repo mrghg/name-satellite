@@ -770,6 +770,7 @@ def prepare_day(product, site, day, month_folder, options):
     obs = to_obs(table)
     n_levels = MODELLED_LEVELS[product]
     sounding_plan = build_release_plan(obs, n_levels=n_levels,
+                                       particle_rates=PARTICLE_RATES[product],
                                        footprint_diameter_km=site.footprint_km,
                                        box_degrees=release_boxes(obs))  # fmt: skip
     plan, members = grouped_release_plan(obs, future_site(site), n_levels,

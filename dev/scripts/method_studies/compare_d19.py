@@ -26,9 +26,9 @@ import pandas as pd
 import xarray as xr
 
 from name_satellite.footprints import footprint_from_mixing_ratio, grid_cell_area_m2
+from name_satellite.legacy.compare import near_field_ratio, shape_difference, total_ratio
+from name_satellite.legacy.legacy_pipeline import legacy_grid_coordinates
 from name_satellite.name_output import read_fields_folder
-from name_satellite.validation.compare import near_field_ratio, shape_difference, total_ratio
-from name_satellite.validation.legacy_pipeline import legacy_grid_coordinates
 
 N_LEVELS = 17
 RELEASE_SECONDS = 60

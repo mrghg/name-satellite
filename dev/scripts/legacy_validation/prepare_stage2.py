@@ -27,21 +27,21 @@ import pandas as pd
 import xarray as xr
 
 from name_satellite.batching import combine_release_plans
+from name_satellite.legacy.legacy_files import (
+    legacy_surface_pressure_hpa,
+    read_name_input_sources,
+)
+from name_satellite.legacy.refdata import ref_path
+from name_satellite.legacy.settings import LEGACY
 from name_satellite.lotus import write_job_script
 from name_satellite.met import met_version_for_period
 from name_satellite.name_input import (
-    DispersionDomain,
     OutputGrid,
     RunSettings,
     run_timing,
     write_name_input,
 )
 from name_satellite.releases import build_release_plan
-from name_satellite.validation.legacy_files import (
-    legacy_surface_pressure_hpa,
-    read_name_input_sources,
-)
-from name_satellite.validation.refdata import ref_path
 
 SCRATCH = Path("/work/scratch-pw5/mattrigby/name-satellite")
 REPO = Path(__file__).resolve().parents[2]
@@ -73,7 +73,11 @@ def legacy_day_plan(day):
     legacy = read_name_input_sources(LEGACY_RUN / "Input_files" / f"BackRun_{RUN_NAME}_{day}.txt")
     boxes = (legacy["dx"].to_numpy()[::LEVELS], legacy["dy"].to_numpy()[::LEVELS])
     plan = build_release_plan(
-        obs, surface_pressure_hpa=legacy_surface_pressure_hpa(legacy), box_degrees=boxes
+        obs,
+        n_levels=LEGACY.n_levels,
+        particle_rates=LEGACY.particle_rates(),
+        surface_pressure_hpa=legacy_surface_pressure_hpa(legacy),
+        box_degrees=boxes,
     )
     # Fail loudly if anything differs from the legacy sources. The legacy input file has ~7
     # significant figures: pressures agree to within 0.003 Pa, positions to ~1e-7 relative.
@@ -97,7 +101,7 @@ def settings_for(label, run, met_version, met_folder, integration, threads):
         run_name=f"stage2_{label}",
         output_folder=str(run / "output"),
         grid=OutputGrid(nx=190, ny=357, dx=0.352, dy=0.234, x_min=-91.329, y_min=-60.981),
-        domain=DispersionDomain(x_min=-96.329, x_max=-19.449, y_min=-64.981, y_max=27.557),
+        domain=LEGACY.dispersion_domain(),
         met_version=met_version,
         met_folder=str(met_folder),
         threads=threads,

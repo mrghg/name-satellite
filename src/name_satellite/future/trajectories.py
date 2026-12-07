@@ -50,74 +50,11 @@ import xarray as xr
 
 from name_satellite.future.processing import read_run
 from name_satellite.future.setup import MAX_AGE_HOURS, column_weights, trajectory_time_grid
+from name_satellite.name_output import read_particle_positions
 from name_satellite.processing import software_commit
 from name_satellite.releases import MODELLED_LEVELS
 
 TRAJECTORY_FILE = "Trajectories_C1.txt"
-TIME_FORMAT = "%d/%m/%Y %H:%M:%S UTC"
-
-
-# ---------------------------------------------------------------------------------------------
-# Reading NAME's file
-# ---------------------------------------------------------------------------------------------
-
-
-def read_trajectory_file(path):
-    """Read NAME's particle positions on a time grid (``Trajectories_C1.txt``).
-
-    The file has a header, then a column-heading line starting ``Puff?``, then one line per
-    particle and output time: ``Puff?, PP Index, Source Index, Source, Release Time, Time,
-    Travel Time`` (seconds), ``X (Lat-Long), Y (Lat-Long), Z (m agl)``, then turbulent velocities
-    and puff spreads (not kept) (dev/notes/name-behaviour.md).
-
-    Args:
-        path: the file.
-
-    Returns:
-        DataFrame: ``source_name``, ``particle_index`` (NAME's per-source number, from 1),
-        ``release_time`` (when the particle was released, UTC), ``time`` (the output time NAME
-        labels the line with, UTC), ``age_hours``, ``lon``, ``lat`` (degrees), ``height`` (m above
-        the model ground).
-
-    Raises:
-        ValueError if the heading is missing, a needed column is missing, the height is not in
-        m agl, or a line is a puff.
-    """
-    with open(path) as f:
-        heading = next((i for i, line in enumerate(f) if line.lstrip().startswith("Puff?")), None)
-    if heading is None:
-        raise ValueError(f"{path}: no column-heading line (starting 'Puff?')")
-    columns = {"Puff?": "puff", "PP Index": "particle_index", "Source": "source_name",
-               "Release Time": "release_time", "Time": "time", "Travel Time": "age_seconds",
-               "X (Lat-Long)": "lon", "Y (Lat-Long)": "lat", "Z (m agl)": "height"}  # fmt: skip
-    # Text columns as categories: a day has ~14 million lines but only ~250 output times, ~1,000
-    # sources and a few thousand release times, so each distinct string is parsed once.
-    raw = pd.read_csv(
-        path, skiprows=heading, skipinitialspace=True, usecols=lambda c: c.strip() in columns,
-        dtype={"Puff?": "category", "Source": "category", "Time": "category",
-               "Release Time": "category"},
-    )  # fmt: skip
-    raw.columns = [columns[c.strip()] for c in raw.columns]
-    missing = set(columns.values()) - set(raw.columns)
-    if missing:
-        raise ValueError(f"{path}: missing columns {sorted(missing)} (height must be in m agl)")
-    if set(raw["puff"].cat.categories.str.strip()) != {"N"}:
-        raise ValueError(f"{path}: puff records found; expected particles only")
-    raw["source_name"] = raw["source_name"].cat.rename_categories(
-        raw["source_name"].cat.categories.str.strip()
-    )
-    times = pd.to_datetime(raw["time"].cat.categories.str.strip(), format=TIME_FORMAT)
-    released = pd.to_datetime(raw["release_time"].cat.categories.str.strip(), format=TIME_FORMAT)
-    return pd.DataFrame({
-        "source_name": raw["source_name"].astype(str),
-        "particle_index": raw["particle_index"].astype(int),
-        "release_time": released[raw["release_time"].cat.codes.to_numpy()],
-        "time": times[raw["time"].cat.codes.to_numpy()],
-        "age_hours": raw["age_seconds"].astype(float) / 3600.0,
-        "lon": raw["lon"].astype(float),
-        "lat": raw["lat"].astype(float),
-        "height": raw["height"].astype(float),
-    })  # fmt: skip
 
 
 # ---------------------------------------------------------------------------------------------
@@ -165,7 +102,7 @@ def trajectories_of_run(run_folder, allow_test=False):
     step0 = t0 - intervals_back.astype(int) * interval
 
     # Positions, keyed by source name -> (group, level).
-    positions = read_trajectory_file(run_folder / "output" / TRAJECTORY_FILE)
+    positions = read_particle_positions(run_folder / "output" / TRAJECTORY_FILE)
     release_of = plan.set_index("source_name")[["release_group", "level_number"]]
     unknown = set(positions["source_name"]) - set(release_of.index)
     if unknown:

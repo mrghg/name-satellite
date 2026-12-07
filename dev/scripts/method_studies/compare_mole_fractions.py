@@ -97,7 +97,7 @@ from name_satellite.future.mole_fractions import (
     field_on_coarse_grid,
     fluxes_on_levels,
 )
-from name_satellite.validation.refdata import ref_path
+from name_satellite.legacy.refdata import ref_path
 
 IMPROVED_FILE = Path(
     "/gws/ssde/j25b/acrg/mattrigby/name-satellite/"

@@ -1,4 +1,4 @@
-"""The future method (branch ``future-method``; docs/future/scoping.md): NOT the main workflow.
+"""The future method (docs/future/scoping.md, docs/tracks.md): NOT the main workflow.
 
 NAME back-runs without side boundaries, footprints on nested output grids that follow each release
 group, and the boundary term from particles' 3D end positions. Modules:

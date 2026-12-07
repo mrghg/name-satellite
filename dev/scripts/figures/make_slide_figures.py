@@ -29,8 +29,8 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from name_satellite.validation.compare import near_field_ratio, shape_difference
-from name_satellite.validation.refdata import ref_path
+from name_satellite.legacy.compare import near_field_ratio, shape_difference
+from name_satellite.legacy.refdata import ref_path
 
 SCRATCH = Path("/work/scratch-pw5/mattrigby/name-satellite")
 STAGE1 = SCRATCH / "stage1_20261109"

@@ -12,20 +12,29 @@ It replaces the ACRG satellite workflow that was spread across three legacy repo
 | `NAME_scripts/satellite` (`ACRG-Bristol/NAME_scripts`) | ksh scripts that built NAME input files and ran NAME |
 | `NAME_processing` | Python that turned NAME text output into footprint netCDFs |
 
-> **Status: under review, not yet in production.** The legacy workflow is reproduced exactly
-> (January 2013 footprints rebuilt bit for bit), and the new workflow runs end to end for a test
-> day (1 January 2013). The footprint file format is a draft for the group's review, and the
-> domains for production runs are still being decided. See [docs/plan.md](docs/plan.md).
+## Three tracks
 
-> **Experimental: the future method** (`name_satellite.future`, `docs/future/`). A proposed
-> replacement for the legacy-matching workflow: 10-day back-runs with no side boundaries,
-> footprints on nested 0.1° / 0.5° / 2.5° grids, and particle end positions for the boundary
-> term. Its options, outputs and file format are drafts under test; nothing in the main workflow
-> depends on it. Method: [docs/future/scoping.md](docs/future/scoping.md); file:
-> [docs/future/file-format.md](docs/future/file-format.md); viewing a month:
-> `notebooks/future_footprints.ipynb`.
+The code makes footprints in three ways. **[docs/tracks.md](docs/tracks.md) says which code
+belongs to which, compares their settings line by line, and gives each one's commands.**
 
-## How it works
+| Track | What it is for | Status | Code |
+|---|---|---|---|
+| **Legacy** | Reproduce the ACRG 2019 GOSAT footprints, as the baseline for every change | Done for January 2013 | `name_satellite.legacy` (settings: `LEGACY`), `dev/scripts/legacy_validation/` |
+| **Improved** | The production workflow: the legacy method with its bugs fixed and each change logged | Default; under review | the modules directly in `name_satellite` |
+| **Future** | A proposed replacement: 10-day runs, no side boundaries, nested grids | Experimental | `name_satellite.future` |
+
+What "reproduced" means for legacy: re-processing the legacy NAME output rebuilds the 2019
+production footprint file (26 of 31 January 2013 days identical, the other 5 differing in one
+cell by one rounding step); re-running the legacy set-up with NAME 8.7.1 matches it within
+particle noise, not bit for bit. The shared modules default to the improved settings; the legacy
+values are passed explicitly from `LEGACY`.
+
+> **Status: under review, not yet in production.** The improved workflow runs end to end (GOSAT
+> over Brazil, EM27/SUN sites in the UK). The footprint file format is a draft for the
+> group's review, and the domains for production runs are still being decided. See
+> [docs/plan.md](docs/plan.md).
+
+## How the improved track works
 
 **To run it and inspect every file on the way, follow [docs/run-a-day.md](docs/run-a-day.md).**
 The full description of each step is in [docs/workflow.md](docs/workflow.md).
@@ -94,23 +103,30 @@ under `/work/scratch-pw5/$USER/name-satellite` unless `NAME_SATELLITE_SCRATCH` /
 ## Repository layout
 
 ```
-src/name_satellite/              the package: every module the new runs use (prepare -> NAME -> processing)
-                                 (em27.py and legacy_output.py: ground-based EM27/SUN columns, D31)
-src/name_satellite/validation/   not needed for new runs: reproducing the legacy pipeline (legacy_files,
-                                 legacy_pipeline, boundary_histograms, column), the reference-data
-                                 registry (refdata) and the measures for comparing runs (compare)
+src/name_satellite/              the shared modules and the IMPROVED track (prepare -> NAME -> processing)
+                                 em27.py, legacy_layout.py: ground-based EM27/SUN columns (D31)
+                                 background.py, fluxes.py: modelled mole fractions from footprints
+                                 run_catalogue.py: the catalogue of kept NAME runs (D30)
+src/name_satellite/legacy/       LEGACY track: its settings (settings.LEGACY), the legacy processing
+                                 reproduced (legacy_pipeline, boundary_histograms, column, legacy_files),
+                                 the reference-data registry (refdata) and run comparisons (compare)
+src/name_satellite/future/       FUTURE track, experimental (setup, processing, reading its file)
 tests/                           pytest tests (reference-data tests marked `refdata`)
-docs/                            workflow, run-a-day guide, file spec, plan, decisions, deviations, JASMIN
-dev/notes/                       detailed findings from investigating the legacy code, NAME and data
-dev/scripts/legacy_validation/   stage 1-2 validation against the legacy runs and legacy code
-dev/scripts/name_tests/          small NAME runs testing NAME itself (threads, fate records, set-up)
-dev/scripts/method_studies/      studies behind decisions D19-D23 (layers, particle rates, grouping)
-dev/scripts/figures/             figures for the group slides
-src/name_satellite/future/       EXPERIMENTAL future method (setup, processing, reading its file, profiling)
-docs/future/                     the future method's scoping note and draft file format
+docs/                            tracks, workflow, run-a-day guide, file spec, plan, decisions, deviations
+docs/future/                     the future method's scoping note, draft file format, run sizing
 docs/runs.md                     catalogue of NAME run campaigns, with docs/run-catalogue.yaml (GENERATED)
+dev/                             EXPLORATORY: one-off scripts and notes; nothing in src/ imports them
+dev/notes/                       verified findings about the legacy code, NAME and the data
+dev/scripts/legacy_validation/   legacy track: stage 1-2 reproduction against the legacy runs and code
+dev/scripts/method_studies/      studies behind decisions D19-D22 and D26 (layers, particle rates, grouping)
+dev/scripts/method_comparison/   one day, five set-ups from legacy to future (docs/method-comparison.md)
+dev/scripts/name_tests/          small NAME runs testing NAME itself (threads, fate records, set-up)
+dev/scripts/em27/                EM27 analyses: modelled XCH4, the SZA dependence, TCCON comparison
+dev/scripts/fields/              preparing the flux and background fields
+dev/scripts/figures/             figures for slides
+dev/future/                      future-method test runs
 notebooks/                       Jupyter notebooks (`uv sync --group notebooks`)
-data/                            local reference data (git-ignored)
+data/                            local reference data (git-ignored, read-only)
 .claude/skills/name-jasmin/      Claude Code skill: running NAME 8.7.1 on JASMIN (observable behaviour)
 ```
 

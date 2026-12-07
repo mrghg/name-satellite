@@ -209,7 +209,7 @@ def test_sounding_ids_and_obs_file_with_repeated_times(tmp_path):
     reread = xr.open_dataset(tmp_path / "obs.nc")
     assert sorted(reread["sounding_id"].values.tolist()) == ids
 
-    plan = build_release_plan(reread, n_levels=2)
+    plan = build_release_plan(reread, n_levels=2, particle_rates=(30, 30))
     assert plan["sounding_id"].tolist() == [i for i in reread["sounding_id"].values for _ in (1, 2)]
 
 

@@ -4,7 +4,7 @@ Where this sits (see docs/workflow.md, decision D31)
 ---------------------------------------------------
     EM27 daily files (PROFFAST, on the ACRG GWS)  ->  **this module: hourly sounding table**
     ->  ``prepare`` (as for a satellite product: observation file, release plan, NAME runs)
-    ->  ``processing.process_day`` once per species  ->  ``legacy_output`` (legacy-format files)
+    ->  ``processing.process_day`` once per species  ->  ``legacy_layout`` (legacy-format files)
 
 The instruments (EM27/SUN, PROFFAST v2.4 retrievals from the NCEO/University of Leicester UK
 network, Humpage et al. 2024) stand at fixed sites and measure every 1-3 minutes in sunshine. Each

@@ -5,42 +5,20 @@ it, so you can go from here to the code; each module's docstring describes the s
 detail. To run it yourself and look at every file on the way, follow
 [run-a-day.md](run-a-day.md).
 
-There are two tracks. **New runs** (`prepare.py` → NAME → `processing.py`) are what we will
-produce; every module they use is directly in `src/name_satellite/`. **Legacy validation**
-(`validation/legacy_pipeline.py` and the modules beside it in `src/name_satellite/validation/`)
-reproduces the legacy pipeline exactly, so that every difference in the new runs is deliberate
-and logged ([deviations.md](deviations.md)). Both share steps 1–5. A reviewer of the new runs can
-skip `validation/` and `dev/scripts/`.
+This page follows the **improved** track (`prepare.py` → NAME → `processing.py`), the one we will
+produce; every module it uses is directly in `src/name_satellite/`. The **legacy** track
+(`src/name_satellite/legacy/`, with its settings in `legacy.settings.LEGACY`) reproduces the
+legacy pipeline, so that every difference in the improved runs is deliberate and logged
+([deviations.md](deviations.md)); the **future** track (`src/name_satellite/future/`) is an
+experimental replacement. The legacy track shares steps 1–5 and has its own step 6; where a step
+differs for legacy it is noted below. [tracks.md](tracks.md) compares the three tracks setting by
+setting. A reviewer of the improved runs can skip `legacy/`, `future/` and `dev/`.
 
 ```
  Satellite L2 files ─► 1. Read soundings ─► 2. Plan releases ─► 3. Write NAME inputs
                                                                         │
          footprint netCDF ◄─ 6. Combine into column ◄─ 5. Read NAME output ◄─ 4. Run NAME (LOTUS2)
 ```
-
-## Ground-based EM27/SUN columns (`em27.py`, `legacy_output.py`; D31)
-The UK EM27/SUN network's daily COCCON (PROFFAST) files go through the same runs as a satellite
-product (`PRODUCT` = `"EM27 PROFFAST v2.4"`, `SITE` = `EM27-<CODE>`, e.g. `EM27-WEY`, in the EUROPE
-domain). Instead of downloading an L2 file, `prepare` reads the site's files of the day (copied to
-scratch first) and `em27.day_table` averages the good measurements of each instrument and clock hour
-into one sounding (stamped at the start of the hour and released over the whole hour), put on the
-satellite pipeline's 20 levels (16 released, from the instrument to 100 hPa; the release layers
-start at the instrument, not the model ground, unless it is below the model ground) with dry-air
-pressure weights and layer-mean averaging kernels and priors for XCH4, XCO2 and XCO. Steps 2-3
-change in one way (D33): each release emits one NAME species per sounding and gas, at that
-sounding's weight, so NAME writes each column footprint directly (one field request per species;
-`species.csv` names them). Step 6 runs once per gas (`processing.process_day(...,
-kernel_variable=...)`), and `legacy_output` writes the results in the legacy layout the inversion
-reads today: one footprint file per species and month (`EM27-WEY-XCH4-column_EUROPE_202505.nc`) and
-daily observation files:
-
-    uv run python -m name_satellite.prepare "EM27 PROFFAST v2.4" EM27-WEY 2025-05 WORK [--ukv]
-    uv run python -m name_satellite.legacy_output WORK/EM27-WEY_EM27_PROFFAST_v2.4_202505 OUT
-
-`--ukv` (D32, EUROPE domain only) nests the UKV met inside the global met: NAME uses UKV where it
-covers a particle. Stock NAME takes at most 20 met definitions, so only the global partitions the
-domain needs are kept (2, 5, 6, 9; a reduced definition file is written beside each input), and a
-second restore job links the UKV met. The month folder name ends in `_UKV`.
 
 ## Preparing runs from current L2 data (`name_satellite/prepare.py`)
 `python -m name_satellite.prepare PRODUCT SITE YYYY-MM WORK [--test]` chains steps 1-4 for a
@@ -66,14 +44,14 @@ travel to 1 hour on the debug queue.
 
 Two options exist only to compare set-ups (`docs/method-comparison.md`), never for production:
 `--deep-convection=New` switches on NAME's deep convection (default No, as legacy), and
-`--legacy-levels` releases the legacy way (17 levels, only level 0 moved to the model surface
+`--legacy-levels` releases the legacy way, from `LEGACY` (17 levels, only level 0 moved to the model surface
 (X9), a 19 km domain top (X10), the legacy particle rates; no D21 check). Both are recorded in
 `day.json`, and processing follows them (`release_levels` and `deep_convection` attributes; the
-file's `deviations_applied`/`decisions_applied` drop X9, X10, D19, D21, D22 for legacy levels).
+file's `deviations_applied`/`decisions_applied` drop X9, X10, X25, D19, D21, D22 for legacy levels).
 
 ## 1. Read soundings *(`name_satellite/observations.py`, `l2_files.py`)*
 **In:** one day's University of Leicester OCPR proxy XCH4 file: GOSAT-1 v10.0 or GOSAT-2 v2.0 (ESA
-CCI v7.x for legacy validation). **Out:** a table with one entry per sounding (dims `sounding`,
+CCI v7.x for the legacy track). **Out:** a table with one entry per sounding (dims `sounding`,
 `level`): exposure ID, time, latitude/longitude, XCH4 and its uncertainty, quality and land/glint
 flags, and per-level pressure (hPa, surface first), pressure weight, averaging kernel and a priori.
 
@@ -110,18 +88,20 @@ exposures) then share one set of releases (`release_groups.py`, D20): mean posit
 scaled levels; box = footprint + spread; ID = earliest member's sounding ID. Nothing is averaged
 in the observations: each sounding gets its own column footprint later, from its group's
 per-level footprints and its own weights. `Site.release_cell` sets the cells ("grid", a
-(dlat, dlon) size, or None). Legacy
-validation runs instead replace level 0 by the legacy NAME surface pressure (D16, X9). Legacy
-details: `dev/notes/gosat-l2-and-preprocessing.md`.
+(dlat, dlon) size, or None). Legacy-track runs instead replace level 0 by the legacy NAME surface
+pressure (D16, X9). Legacy details: `dev/notes/gosat-l2-and-preprocessing.md`.
 
-Particle rates: new runs take each level's rate from `releases.PARTICLE_RATES` (D22: 30/s for
-levels 1–13, 10/s for level 14, 3/s for 15–16 for the GOSAT products); validation runs keep the
-legacy rule (30/s up to level 12, 3/s above).
+Particle rates: improved runs take each level's rate from `releases.PARTICLE_RATES` (D22: 30/s
+for levels 1–13, 10/s for level 14, 3/s for 15–16 for the GOSAT products); legacy-track runs use
+`LEGACY.particle_rates()` (30/s up to level 12, 3/s above). `build_release_plan` has no default
+for the number of levels or the rates, so each caller says which track it follows.
 
 Done: `release_layers_pa` (layer centre and thickness, Pa), `particles_per_second` (legacy
 rate rule), `footprint_box_degrees` (10.5 km box, legacy haversine) and `build_release_plan` (one
-row per release: name, sounding, level, times, box, layer, rate). They reproduce the vertical layers, positions, times and rates of all 11,526 legacy
-sources for January 2013 (`tests/test_releases.py`). Which levels are modelled: the lowest 16
+row per release: name, sounding, level, times, box, layer, rate). With the `LEGACY` settings they
+reproduce the legacy NAME sources: names, times and rates exactly for 1 January 2013
+(`tests/test_name_input.py`), and layer pressures within 0.01 Pa for every day
+`dev/scripts/legacy_validation/prepare_stage2.py` prepares. Which levels are modelled: the lowest 16
 for the GOSAT products (`releases.MODELLED_LEVELS`, D21), whose layers lie wholly inside the 20 km
 domain; `prepare` checks this per sounding against the model pressure at the domain top.
 
@@ -160,7 +140,7 @@ its fate code (X20). The fate records give heights in m above the model ground, 
 processing bins in the site files' 1 km bins (D24); no met columns are requested in them.
 The met-only surface-pressure run uses the stock NAME 8.7.1.
 
-## 5. Read NAME output *(`name_satellite/name_output.py`; legacy formats: `validation/legacy_files.py`)*
+## 5. Read NAME output *(`name_satellite/name_output.py`; legacy formats: `legacy/legacy_files.py`)*
 **In:** NAME fields and particle files. **Out:** for each release, a footprint (sensitivity of the
 mole fraction at the release to surface fluxes, (mol/mol)/(mol/m²/s)), counts of particles leaving
 through each boundary (for boundary conditions) and the met at the release point.
@@ -185,25 +165,27 @@ end of the run. Edge and top exits are stored as histograms of *fractions of the
 for particles still inside only their fraction is stored. All categories together sum to exactly 1. The inversion multiplies these by a global model's mole
 fractions to get the background, and decides how to treat top exits and particles still inside.
 
-## 6. Footprints, boundary histograms and column combination *(legacy method done; new runs: `processing.py`)*
+## 6. Footprints, boundary histograms and column combination *(improved: `processing.py`; legacy: `legacy/legacy_pipeline.py`)*
 **In:** the per-level footprints and the sounding table. **Out:** one footprint per sounding,
 Σ over levels of (pressure weight × averaging kernel × level footprint), written in the netCDF
-format the inversion reads (legacy `fp` format and/or `srr`), with `max_level` recorded.
+format the inversion reads: the new footprint file ([footprint-file-spec.md](footprint-file-spec.md))
+for improved runs, the legacy `fp` layout for the legacy track (and, for EM27, `legacy_layout`).
 
-Modules, in order:
+Legacy track, in order:
 - `footprints.py` (6a): `grid_cell_area_m2`, `footprint_from_mixing_ratio`: field [ppm s] × 1e-6 ×
   cell area / release duration → (mol/mol)/(mol/m²/s).
-- `validation/boundary_histograms.py` (6b): `legacy_boundary_histograms` (variants "2019" and "2025"; legacy
-  validation only: the D13 method for new runs is in `processing.py`).
-- `validation/column.py` (6c): `nearest_release_levels` (legacy nearest-pressure rule) and `combine_levels`
+- `legacy/boundary_histograms.py` (6b): `legacy_boundary_histograms` (variants "2019" and "2025"; legacy
+  track only: the D13 method for improved runs is in `processing.py`).
+- `legacy/column.py` (6c): `nearest_release_levels` (legacy nearest-pressure rule) and `combine_levels`
   (Σ footprint × pressure weight × averaging kernel over levels below `max_level`).
-- `validation/legacy_pipeline.py`: `process_day_legacy` chains steps 5–6 exactly as legacy (reading a legacy run folder; `process_legacy_inputs` is the same processing for data already read, e.g. NAME 8.7.1 runs);
+- `legacy/legacy_pipeline.py`: `process_day_legacy` chains steps 5–6 exactly as legacy (reading a legacy run folder; `process_legacy_inputs` is the same processing for data already read, e.g. NAME 8.7.1 runs);
   `write_legacy_fp_file` writes the 2019 file layout and encoding.
 
-Result: 1 Jan 2013 production footprints rebuilt **bit for bit** (every variable;
-`tests/test_processing.py`). The "2025" histogram variant also matches today's legacy code exactly.
+Result: the 1 Jan 2013 production footprints rebuilt **bit for bit** (every variable;
+`tests/test_processing.py`); over January 2013, 26 of 31 days identical and the other 5 differing in
+one cell by one rounding step (X7, `dev/scripts/legacy_validation/check_month_against_production.py`). The "2025" histogram variant also matches today's legacy code exactly.
 
-New runs (`processing.py`, D13, D23, D24): `process_day` reads a day's run folder (observations,
+Improved runs (`processing.py`, D13, D23, D24): `process_day` reads a day's run folder (observations,
 `release_groups.csv`, `release_plan.csv`, fields, patched fate records, release met) and returns one
 column per sounding:
 - 6a: each release's footprint from its field, as above;
@@ -223,15 +205,39 @@ column per sounding:
 
 Writing (legacy layout): `write_legacy_fp_file` writes the legacy layout. `rounding="legacy"` reproduces the 2019
 files' lossy rounding (`least_significant_digit`), which biases column totals low by 0-1.4%;
-`rounding="none"` stores full float32 values and is the setting for new footprints (X7).
+`rounding="none"` stores full float32 values and is the setting for improved footprints written in the legacy layout (X7, `legacy_layout`).
 
-## Validation
+## Ground-based EM27/SUN columns (`em27.py`, `legacy_layout.py`; D31)
+The UK EM27/SUN network's daily COCCON (PROFFAST) files go through the same runs as a satellite
+product (`PRODUCT` = `"EM27 PROFFAST v2.4"`, `SITE` = `EM27-<CODE>`, e.g. `EM27-WEY`, in the EUROPE
+domain). Instead of downloading an L2 file, `prepare` reads the site's files of the day (copied to
+scratch first) and `em27.day_table` averages the good measurements of each instrument and clock hour
+into one sounding (stamped at the start of the hour and released over the whole hour), put on the
+satellite pipeline's 20 levels (16 released, from the instrument to 100 hPa; the release layers
+start at the instrument, not the model ground, unless it is below the model ground) with dry-air
+pressure weights and layer-mean averaging kernels and priors for XCH4, XCO2 and XCO. Steps 2-3
+change in one way (D33): each release emits one NAME species per sounding and gas, at that
+sounding's weight, so NAME writes each column footprint directly (one field request per species;
+`species.csv` names them). Step 6 runs once per gas (`processing.process_day(...,
+kernel_variable=...)`), and `legacy_layout` writes the results in the legacy layout the inversion
+reads today: one footprint file per species and month (`EM27-WEY-XCH4-column_EUROPE_202505.nc`) and
+daily observation files:
+
+    uv run python -m name_satellite.prepare "EM27 PROFFAST v2.4" EM27-WEY 2025-05 WORK [--ukv]
+    uv run python -m name_satellite.legacy_layout WORK/EM27-WEY_EM27_PROFFAST_v2.4_202505 OUT
+
+`--ukv` (D32, EUROPE domain only) nests the UKV met inside the global met: NAME uses UKV where it
+covers a particle. Stock NAME takes at most 20 met definitions, so only the global partitions the
+domain needs are kept (2, 5, 6, 9; a reduced definition file is written beside each input), and a
+second restore job links the UKV met. The month folder name ends in `_UKV`.
+
+## Legacy track: checking against the legacy pipeline
 Each step is first checked against the legacy pipeline's output for GOSAT-BRAZIL, January 2013
 (see [reference-data.md](reference-data.md)), before any deliberate improvements
 ([deviations.md](deviations.md)).
 
 NAME is a Monte Carlo model, so new runs are compared with legacy statistically:
-`validation/compare.py` gives the measures (total ratios, footprint shape differences at several grid
+`legacy/compare.py` gives the measures (total ratios, footprint shape differences at several grid
 coarsenings, edge-histogram differences), and each is set beside the same measure for two runs
 that differ only in their random seed (pure particle noise). Scripts: `dev/scripts/legacy_validation/process_stage1.py`
 (1 Jan 2013) and `process_stage2.py` (1–7 Jan, including the batching test).

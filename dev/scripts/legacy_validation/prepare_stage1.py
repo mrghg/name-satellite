@@ -22,21 +22,21 @@ from pathlib import Path
 import pandas as pd
 import xarray as xr
 
+from name_satellite.legacy.legacy_files import (
+    legacy_surface_pressure_hpa,
+    read_name_input_sources,
+)
+from name_satellite.legacy.refdata import ref_path
+from name_satellite.legacy.settings import LEGACY
 from name_satellite.lotus import write_job_script
 from name_satellite.met import met_version_for_period
 from name_satellite.name_input import (
-    DispersionDomain,
     OutputGrid,
     RunSettings,
     run_timing,
     write_name_input,
 )
 from name_satellite.releases import build_release_plan
-from name_satellite.validation.legacy_files import (
-    legacy_surface_pressure_hpa,
-    read_name_input_sources,
-)
-from name_satellite.validation.refdata import ref_path
 
 SCRATCH = Path("/work/scratch-pw5/mattrigby/name-satellite")
 REPO = Path(__file__).resolve().parents[3]
@@ -66,7 +66,12 @@ def main(work):
 
     obs = xr.open_dataset(ref_path("obs"))
     legacy_sources = read_name_input_sources(ref_path("mr2019_input"))
-    plan = build_release_plan(obs, surface_pressure_hpa=legacy_surface_pressure_hpa(legacy_sources))
+    plan = build_release_plan(
+        obs,
+        n_levels=LEGACY.n_levels,
+        particle_rates=LEGACY.particle_rates(),
+        surface_pressure_hpa=legacy_surface_pressure_hpa(legacy_sources),
+    )
     met_version = met_version_for_period("2012-12-02", "2013-01-01")
     met_folder = SCRATCH / "met" / met_version.name
 
@@ -77,7 +82,7 @@ def main(work):
             run_name=f"stage1_20130101_{label}",
             output_folder=str(run / "output"),
             grid=OutputGrid(nx=190, ny=357, dx=0.352, dy=0.234, x_min=-91.329, y_min=-60.981),
-            domain=DispersionDomain(x_min=-96.329, x_max=-19.449, y_min=-64.981, y_max=27.557),
+            domain=LEGACY.dispersion_domain(),
             met_version=met_version,
             met_folder=str(met_folder),
             threads=4,

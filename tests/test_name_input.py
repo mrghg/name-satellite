@@ -7,6 +7,8 @@ import pandas as pd
 import pytest
 import xarray as xr
 
+from name_satellite.legacy.legacy_files import read_name_input_sources
+from name_satellite.legacy.settings import LEGACY
 from name_satellite.met import (
     MET_ARCHIVE,
     MET_VERSIONS,
@@ -15,18 +17,16 @@ from name_satellite.met import (
     required_met_files,
 )
 from name_satellite.name_input import (
-    DispersionDomain,
     OutputGrid,
     RunSettings,
     name_input_text,
     run_timing,
 )
 from name_satellite.releases import build_release_plan, footprint_box_degrees
-from name_satellite.validation.legacy_files import read_name_input_sources
 
 # The legacy SOUTHAMERICA set-up (from the 2019 legacy input file).
 GRID = OutputGrid(nx=190, ny=357, dx=0.352, dy=0.234, x_min=-91.329, y_min=-60.981)
-DOMAIN = DispersionDomain(x_min=-96.329, x_max=-19.449, y_min=-64.981, y_max=27.557)
+DOMAIN = LEGACY.dispersion_domain()
 
 
 def settings(**changes):
@@ -59,7 +59,7 @@ def test_footprint_box_at_equator_and_high_latitude():
 def test_release_plan_matches_legacy_sources(refdata):
     obs = xr.open_dataset(refdata("obs"))
     legacy = read_name_input_sources(refdata("mr2019_input"))
-    plan = build_release_plan(obs)
+    plan = build_release_plan(obs, n_levels=LEGACY.n_levels, particle_rates=LEGACY.particle_rates())
     assert plan["source_name"].tolist() == legacy["name"].tolist()
     assert (plan["release_end"] == legacy["stop_time"]).all()
     assert (plan["release_start"] == legacy["start_time"]).all()
@@ -144,7 +144,8 @@ def test_required_met_files_for_january_2013():
 
 @pytest.fixture
 def plan_20130101(refdata):
-    return build_release_plan(xr.open_dataset(refdata("obs")))
+    return build_release_plan(xr.open_dataset(refdata("obs")), n_levels=LEGACY.n_levels,
+                              particle_rates=LEGACY.particle_rates())  # fmt: skip
 
 
 @pytest.mark.refdata

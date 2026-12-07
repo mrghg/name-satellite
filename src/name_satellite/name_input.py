@@ -89,24 +89,7 @@ class DispersionDomain:
     x_max: float
     y_min: float
     y_max: float
-    z_max_m_agl: float = 19000.0  # legacy; new runs use 20,000 m (D21, domains.py)
-
-
-@dataclass(frozen=True)
-class ParticlePositionOutput:
-    """Every particle's position on a regular time grid (NAME particle output, file
-    ``Positions_C1.txt``).
-
-    ``first_time`` is the grid's T0, ``n_times`` and ``interval_minutes`` its size and spacing.
-    In a backwards run NAME counts the grid back from T0 (seen for field output,
-    dev/notes/name-behaviour.md), so T0 is the chronologically latest time. ``z_coord`` is the
-    vertical coordinate of the output ("m agl" or "Pa").
-    """
-
-    first_time: pd.Timestamp
-    n_times: int
-    interval_minutes: int
-    z_coord: str = "m agl"
+    z_max_m_agl: float = 20000.0  # improved (D21); legacy 19,000 m (LEGACY.domain_top_m, X10)
 
 
 DEEP_CONVECTION_CHOICES = ("No", "Old", "New")
@@ -116,7 +99,8 @@ DEEP_CONVECTION_CHOICES = ("No", "Old", "New")
 class RunSettings:
     """Everything about a day's NAME run apart from the releases themselves.
 
-    Defaults are the legacy satellite settings (2013 GOSAT-BRAZIL run) unless noted.
+    Defaults are the improved-track settings; where they differ from the legacy (2019 GOSAT)
+    ones, the comment says so and ``legacy.settings.LEGACY`` holds the legacy value.
     """
 
     run_name: str
@@ -142,24 +126,21 @@ class RunSettings:
     # (release_met.py); NAME's default is 100.
     max_field_output_groups: int = 1000
     threads: int = 1
-    random_seed: str = "Fixed"  # legacy used "Random (Parallel)"; "Fixed" makes runs repeatable
+    random_seed: str = "Fixed"  # repeatable runs; legacy "Random (Parallel)" (X19)
     min_bl_depth_m: float = 40.0  # legacy; the NAME demo declarations use 100 m
     # Maximum boundary-layer depth (m). None keeps the value in the NAME team's met declarations
-    # (4,000 m), as legacy. The GLIDE reference runs set 4,500 m (glide_runs/spec.py).
+    # (4,000 m), as legacy.
     max_bl_depth_m: float | None = None
     # NAME's deep convection scheme: "No", "Old" or "New" (NAME documentation B01). Legacy and
     # the satellite runs use "No"; NAME's user guide recommends "New" for global met (A01
-    # §1.7.6), and the GLIDE reference runs use it (docs/decisions.md, deferred option (c)).
+    # §1.7.6); the future method uses it (docs/decisions.md, deferred option (c)).
     deep_convection: str = "No"
     # NAME's unresolved mesoscale motions ("meander"); its settings come with the met definition.
     mesoscale_motions: bool = True
-    # Optional particle positions on a regular time grid (ParticlePositionOutput), e.g. for the
-    # GLIDE single-release runs. None (the satellite runs) writes no position output.
-    particle_positions: "ParticlePositionOutput | None" = None
     surface_layer_depth_m: float = 40.0  # footprint layer 0-40 m (legacy ZGrid1)
     fate_z_coord: str = "m agl"  # legacy and D24 (boundary bins in m agl)
     # Add NAME's met columns (incl. Pressure, Pa) to each fate record. Added for D14 (pressure
-    # bins); since D24 (heights m agl) nothing uses the pressure. prepare.py still sets it True.
+    # bins); since D24 (heights m agl) nothing uses the pressure, and no workflow sets it.
     fate_met: bool = False
     integration: str = "all_releases"  # or "legacy_2019" (X18)
     # Request met at the release points in this run (release_met.py). Legacy used a separate run.
@@ -393,30 +374,6 @@ def dispersion_options_block(settings):
     )
 
 
-def particle_output_block(settings):
-    """The fate records, and (optionally) particle positions on a time grid."""
-    if settings.particle_positions is None:
-        return particle_fate_block(settings)
-    # Both requests in one block, so the header gains a T-Grid column (blank for the fates).
-    met = "Yes" if settings.fate_met else "No"
-    p = settings.particle_positions
-    t0 = p.first_time.strftime(NAME_TIME_FORMAT)
-    dt = f"{p.interval_minutes // 60:02d}:{p.interval_minutes % 60:02d}"
-    return (
-        "Temporal Grids:\n"
-        "Name, nt, dt, t0\n"
-        f"TGridPositions, {p.n_times}, {dt}, {t0}\n"
-        "\n"
-        "Output Requirements - Sets of Particle/Puff Information:\n"
-        "Output Name, Particles?, Puffs?, Fate Info?, Met?, Mass?, Plume Rise?, "
-        "Dispersion Scheme?, Puff Family?, H-Coord, Z-Coord, T-Grid, Sync?, Output Route\n"
-        f"Particles, Yes, No, Yes, {met}, No, No, No, No, Lat-Long, {settings.fate_z_coord}, , "
-        "Yes, D\n"
-        f"Positions, Yes, No, No, No, No, No, No, No, Lat-Long, {p.z_coord}, TGridPositions, "
-        "Yes, D\n"
-    )
-
-
 def particle_fate_block(settings):
     # One line per particle when it stops (left the domain, or reached the maximum travel time):
     # source number, travel time and position (dev/notes/name-behaviour.md; the patched NAME adds
@@ -454,8 +411,9 @@ def fields_output_group(index):
 def source_vertical(release):
     """Vertical coordinate, centre and full depth of one release.
 
-    Satellite plans give ``z_pa``/``dz_pa`` (Pa). Other plans (the GLIDE reference runs) give
-    ``z_coord`` ("Pa" or "m agl"), ``z`` and ``dz`` in that coordinate. Returns (z_coord, z, dz).
+    Satellite and EM27 plans give ``z_pa``/``dz_pa`` (Pa). A plan may instead give ``z_coord``
+    ("Pa" or "m agl", e.g. point releases at an in-situ site), ``z`` and ``dz`` in that
+    coordinate. Returns (z_coord, z, dz).
     """
     if hasattr(release, "z_coord"):
         if release.z_coord not in ("Pa", "m agl"):
@@ -757,7 +715,7 @@ def name_input_text(plan, settings, weights=None, species=None):
         domain_block(settings, timing),
         species_block(names),
         dispersion_options_block(settings),
-        particle_output_block(settings),
+        particle_fate_block(settings),
         sources,
         met_declarations_block(settings),
     ]

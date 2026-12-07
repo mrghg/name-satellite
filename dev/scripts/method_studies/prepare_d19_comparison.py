@@ -29,6 +29,7 @@ import xarray as xr
 
 from name_satellite import prepare
 from name_satellite.domains import SITES
+from name_satellite.legacy.settings import LEGACY
 from name_satellite.lotus import write_job_script
 from name_satellite.name_input import write_name_input
 from name_satellite.releases import build_release_plan
@@ -55,7 +56,9 @@ def main(work):
     shutil.copy(scaled / obs_name, folder / obs_name)
     with xr.open_dataset(folder / obs_name) as f:
         obs = f.load()
-    plan = build_release_plan(obs, footprint_diameter_km=SITE.footprint_km,
+    # 17 levels at the legacy rates, as when D19 was measured (before D21 and D22).
+    plan = build_release_plan(obs, n_levels=LEGACY.n_levels, particle_rates=LEGACY.particle_rates(),
+                              footprint_diameter_km=SITE.footprint_km,
                               box_degrees=prepare.release_boxes(obs))  # fmt: skip
     plan.to_csv(folder / "release_plan.csv", index=False)
     settings = prepare.run_settings(SITE, folder, pd.Timestamp(DAY), prepare.THREADS,

@@ -25,8 +25,10 @@ Choices (keep them in mind when reading the numbers)
   outside the output grid), and their position along the face is clipped to the output grid
   (D13, X14). The field is taken in the CAMS cell containing each such point (no interpolation:
   CAMS values are cell means).
-* **Time.** The callers here average the field over its period; sampling it at the particles'
-  exit or end times is not done yet.
+* **Time.** This module works on one field at a time. Which day's field each boundary bin takes
+  is up to the caller: the EM27 analysis (``dev/scripts/em27/model_xch4.py``) takes each bin's
+  field on the day its particles left (sounding time minus their mean age); the method
+  comparison averages the field over its period.
 """
 
 from pathlib import Path

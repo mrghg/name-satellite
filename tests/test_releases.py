@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 import xarray as xr
 
+from name_satellite.legacy.legacy_files import read_name_input_sources
 from name_satellite.releases import (
     PARTICLE_RATES,
     build_release_plan,
@@ -16,7 +17,6 @@ from name_satellite.releases import (
     particles_per_second,
     release_layers_pa,
 )
-from name_satellite.validation.legacy_files import read_name_input_sources
 
 # ---------------------------------------------------------------------------------------------
 # Small hand-checkable cases
@@ -172,11 +172,13 @@ def test_plan_scaled_to_model_surface():
             "pressure_levels": (("t", "lev"), np.tile(np.linspace(1000.0, 50.0, 20), (2, 1))),
         }
     )
-    plan = build_release_plan(obs, model_surface_pressure_hpa=np.array([1010.0, 990.0]))
+    plan = build_release_plan(obs, n_levels=16, particle_rates=PARTICLE_RATES["GOSAT-1 v10.0"],
+                              model_surface_pressure_hpa=np.array([1010.0, 990.0]))  # fmt: skip
     level_1 = plan[plan["level_number"] == 1]
     assert (level_1["z_pa"] + level_1["dz_pa"] / 2).tolist() == pytest.approx([101_000, 99_000])
     with pytest.raises(ValueError, match="legacy"):
-        build_release_plan(obs, surface_pressure_hpa=[1.0, 1.0],
+        build_release_plan(obs, n_levels=16, particle_rates=PARTICLE_RATES["GOSAT-1 v10.0"],
+                           surface_pressure_hpa=[1.0, 1.0],
                            model_surface_pressure_hpa=[1.0, 1.0])  # fmt: skip
 
 
@@ -200,7 +202,9 @@ def test_check_modelled_levels():
 
 
 def test_particle_rates_per_level():
-    """D22: per-level rates replace the legacy level_split rule; one rate per modelled level."""
+    """D22: per-level rates replace the legacy level_split rule (LEGACY); one per level."""
+    from name_satellite.legacy.settings import LEGACY
+
     obs = xr.Dataset(
         {
             "time": ("time", pd.to_datetime(["2013-01-01 15:00:00"])),
@@ -212,7 +216,9 @@ def test_particle_rates_per_level():
     rates = PARTICLE_RATES["GOSAT-1 v10.0"]
     plan = build_release_plan(obs, n_levels=16, particle_rates=rates)
     assert plan["particles_per_second"].tolist() == [30] * 13 + [10, 3, 3]
-    legacy = build_release_plan(obs, n_levels=16)
-    assert legacy["particles_per_second"].tolist() == [30] * 12 + [3] * 4
+    legacy = build_release_plan(
+        obs, n_levels=LEGACY.n_levels, particle_rates=LEGACY.particle_rates()
+    )
+    assert legacy["particles_per_second"].tolist() == [30] * 12 + [3] * 5
     with pytest.raises(ValueError, match="16 positive particle rates"):
         build_release_plan(obs, n_levels=16, particle_rates=rates[:15])

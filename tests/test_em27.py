@@ -1,4 +1,4 @@
-"""EM27/SUN ground-based columns (em27, legacy_output): hourly soundings from a synthetic file."""
+"""EM27/SUN ground-based columns (em27, legacy_layout): hourly soundings from a synthetic file."""
 
 import numpy as np
 import pandas as pd
@@ -7,7 +7,7 @@ import xarray as xr
 
 from name_satellite import em27
 from name_satellite.domains import SITES
-from name_satellite.legacy_output import footprint_file_name, legacy_obs
+from name_satellite.legacy_layout import footprint_file_name, legacy_obs
 from name_satellite.observations import to_obs
 from name_satellite.prepare import read_day_table
 
@@ -187,7 +187,7 @@ def test_release_met_tells_apart_levels_0p03_pa_apart(monkeypatch, tmp_path):
 
 
 def test_em27_soundings_release_over_their_clock_hour(em27_root, tmp_path):
-    from name_satellite.legacy_output import instrument_of
+    from name_satellite.legacy_layout import instrument_of
     from name_satellite.name_input import particle_rate
     from name_satellite.releases import PARTICLE_RATES, RELEASE_SECONDS, build_release_plan
 
