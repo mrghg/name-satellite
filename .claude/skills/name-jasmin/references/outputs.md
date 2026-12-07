@@ -93,6 +93,25 @@ backwards, hourly grid of 4 times from T0 = end of the last release):
 - A one-hour source at `6/sec` released **21,601** particles (rate × 3,600 + 1), in both the
   fate and position outputs.
 
+### Only some particles, and output times between sync times (4 Dec 2026, patched 8.7.1, Mk6)
+1-h smoke test of 7 Jan 2013 (GOSAT-BRAZIL, 944 sources, jobs 11446311/2; future method):
+- **`First Particle`, `Last Particle`** (columns of the particle-output block, B01) limit the
+  output to those particle indices *of each source* when `Source` is blank: `1` and `63` wrote
+  `PP Index` 1–63 (inclusive) for every source, and the file header says "Particle details for
+  particle indices in the range 1 to 63". Left blank on the fate row of the same block, the fate
+  records still covered every particle.
+- Index 1 is the first particle released (the latest time in a back-run), so indices 1..k are
+  the first k/rate seconds of a release (2 s at 30/s, 21 s at 3/s).
+- **Positions are written only at sync times.** The sync times count back from the run's start
+  (the latest source start) in steps of the sync time. A grid time between two sync times is
+  written at the next sync time back but **labelled with the grid time**: with a run starting at
+  16:45 and 6-min sync, lines labelled 15:00 had `Release Time - Travel Time` = 14:57:00 for every
+  live particle. Put grid times on sync times (e.g. T0 = the latest source start, dt a multiple
+  of the sync time); then the labels are exact (checked: `Release Time - Travel Time` = label).
+- Adding this output did not change the particles: the fate records of runs with and without it
+  were the same lines (in a different order), and 47 fields values of 119 files differed in the
+  7th significant figure (at most 9e-7 relative; summation order with 2 threads).
+
 ## Met quantities at a point: availability with UM Mk10 met
 Same test: `Topography` (m) and `Pressure (Pa)` / `Boundary Layer Depth` at 0 m agl were
 written (Mace Head: 1.32 m, 103,462.5 Pa, 134 m). **`Land Fraction` came back as -3.402823E+38**

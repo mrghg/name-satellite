@@ -108,12 +108,54 @@ campaigns:
   - ../main-2026-11-16/run_record_NAME_main.yaml
   cited_in:
   - docs/glide-reference-runs.md
+- id: EM27-WEY_20250512_ukv-global-per-release-2026-12-02
+  project: name-em27
+  title: 'EM27/SUN Weybourne, 12 May 2025: global met vs UKV in global met, one NAME source per release'
+  purpose: Compare UKV nested in global met with global met alone (D32), and keep per-level footprints
+    (one source per release) for the column-species check (D33) and the slant-path estimate. The only
+    global-met and per-release EM27 runs kept.
+  status: complete
+  prepared: '2026-12-02'
+  finished: '2026-12-02'
+  code:
+    commit: ce91a15932b60e18f42cfbf657e076db0261f3bb
+    note: 'uncommitted changes: none (code_version.json in each day folder)'
+  config:
+    method: EM27 hourly soundings, releases over the whole hour (D31), one NAME source and field request
+      per release (12 hours x 16 levels = 192 sources; before D33)
+    met: 'EM27-WEY_EM27_PROFFAST_v2.4_202505: UMG_Mk11PT (global only). EM27-WEY_EM27_PROFFAST_v2.4_202505_UKV:
+      UM1p5km_Mk4PT (UKV) nested in UMG_Mk11PT partitions 2, 5, 6, 9 (D32)'
+    name_build: NAME 8.7.1, patched (fate records); surface-pressure runs stock 8.7.1
+    domain: EUROPE
+    days: 12 May 2025 (12 soundings, 06-18 UTC)
+    options:
+      threads: 4
+      max_travel_days: 30
+      sync_minutes: 6
+      modelled_levels: 16
+      particles: 30/min per level over the hour
+  outputs:
+  - README.md
+  - EM27-WEY_EM27_PROFFAST_v2.4_202505
+  - EM27-WEY_EM27_PROFFAST_v2.4_202505_UKV
+  raw: 'in the campaign folder (one folder per met set-up, day folder 20250512: NAME input, output, release
+    plan); copied from scratch em27_ukv_compare_20261202 on 7 Dec 2026 (identical by diff -rq)'
+  raw_status: in-campaign-folder
+  cited_in:
+  - docs/decisions.md (D32, D33)
+  - docs/plan.md
+  - dev/scripts/em27/slant_path_estimate.py
+  notes: 'Jobs 10239954 (global, 4 h 23 min, 15.9 GB) and 10239958 (UKV, 10 h 00 min, 21.1 GB) on 4 threads,
+    no NAME errors; wall times depend on the node (met reading varied up to 3.7x between nodes, D33).
+    Results: UKV footprint totals -6% to +14% of global hour by hour (mostly within 5%), 0.6-1.3x near
+    the site; UKV boundary layer at release 46-109 m (global 154-269 m), UKV ground ~30 m below the instrument
+    (to check). Slant path (UKV run): enhancement changes at most +0.13 ppb (17 UTC).'
 - id: EM27-WEY_20250512_ukv-species-test-2026-12-02
   project: name-em27
   title: 'EM27/SUN Weybourne, 12 May 2025: UKV nested in global met, one species per column and gas'
   purpose: Test UKV nesting on stock NAME 8.7.1 (D32) with column species (D33) and hourly releases (D31);
     checked against a per-release run of the same day (same footprints to text precision).
-  status: complete
+  status: superseded
   prepared: '2026-12-02'
   finished: '2026-12-02'
   code:
@@ -132,22 +174,69 @@ campaigns:
       sync_minutes: 6
       modelled_levels: 16
       particles: 30/min per level over the hour
-  outputs:
-  - footprints/EM27-WEY-XCH4-column_EUROPE_202505.nc
-  - footprints/EM27-WEY-XCO2-column_EUROPE_202505.nc
-  - footprints/EM27-WEY-XCO-column_EUROPE_202505.nc
-  - obs/EM27-WEY
-  - EM27-WEY_EM27_PROFFAST_v2.4_202505_UKV
-  raw: 'in the campaign folder (EM27-WEY_EM27_PROFFAST_v2.4_202505_UKV/20250512: NAME input, output, species.csv,
-    column_weights.csv)'
-  raw_status: in-campaign-folder
+  outputs: []
+  raw: 'Deleted on 7 Dec 2026 (NAME runs, legacy-layout footprints, obs and mole_fractions): the same
+    day and set-up are in EM27-WEY-GUE_202505_dense-days-2026-12-06, and the per-release check runs are
+    in EM27-WEY_20250512_ukv-global-per-release-2026-12-02. Only this record is kept.'
+  raw_status: deleted
   cited_in:
   - docs/decisions.md (D32, D33)
   - docs/plan.md
   notes: 'Job 10368412: 2 h 54 min on 4 threads, 20.6 GB, no NAME errors. Moved from scratch (em27_species_test_20261202)
     on 4 Dec 2026. UKV gives a 46-109 m boundary layer at the release (global 154-269 m) and a model ground
     ~30 m below the instrument: to check. Legacy-layout files written 4 Dec 2026 (legacy_output, branch
-    fix-ukv-met-attr: met attribute names the nested UKV).'
+    fix-ukv-met-attr: met attribute names the nested UKV). Modelled XCH4 (mole_fractions/, 6 Dec 2026,
+    dev/scripts/em27/model_xch4.py): CAMS v25r1 daily background at each boundary bin''s exit day, EDGAR
+    2024, WetCHARTs and GFED4s May climatologies; model - measured +5.4 ppb (UKV), +5.7 ppb (global).'
+- id: EM27-WEY-GUE_202505_dense-days-2026-12-06
+  project: name-em27
+  title: 'EM27/SUN Weybourne and Guernsey, May 2025: the data-dense days, for the diurnal cycle'
+  purpose: Study the diurnal profile of modelled vs measured XCH4 (the 12 May test day had the wrong daily
+    shape) over more days and a second, contrasting site. Only days with at least 4 good hours (hours
+    with >= 5 good measurements) are run.
+  status: complete
+  prepared: '2026-12-06'
+  code:
+    commit: e16537f01863b196c201ad52ea945b7f2682037a
+    note: 'uncommitted changes: none in src/ (dev scripts on branch em27-mole-fractions only)'
+  config:
+    method: EM27 hourly soundings, column species (XCH4, XCO2, XCO), releases over the whole hour (D31,
+      D33)
+    met: UM1p5km_Mk4PT (UKV) nested in UMG_Mk11PT (D32)
+    name_build: NAME 8.7.1, patched (fate records); surface-pressure runs stock 8.7.1
+    domain: EUROPE
+    days: WEY 1, 4, 9-14, 19, 20, 30 May 2025 (11 days, 107 soundings); GUE 15, 16, 18-20, 22, 28 May
+      2025 (7 days, 78 soundings)
+    options:
+      threads: 4
+      max_travel_days: 30
+      sync_minutes: 6
+      modelled_levels: 16
+      particles: 30/min per level over the hour
+  outputs:
+  - README.md
+  - EM27-WEY_EM27_PROFFAST_v2.4_202505_UKV
+  - EM27-GUE_EM27_PROFFAST_v2.4_202505_UKV
+  - mole_fractions
+  - sza_investigation/network_survey
+  - sza_investigation/tccon_harwell
+  raw: 'in the campaign folder (one folder per day: NAME input, output, species.csv, column_weights.csv);
+    copied from scratch em27_dense_202505_20261206 on 6 Dec 2026 (identical by diff -rq; the scratch copy
+    was deleted on 7 Dec 2026)'
+  raw_status: in-campaign-folder
+  cited_in:
+  - docs/plan.md
+  - 'Write-up: EM27/SUN XCH4 with NAME: May 2025 results and the SZA dependence (https://claude.ai/artifact/D5EDr3hXFLgpJPcpPznGBT)'
+  notes: 'Submitted 6 Dec 2026: restores 12010932 (Mk11) and 12010933 (UKV), shared by both sites (Guernsey''s
+    met period lies inside Weybourne''s; its own restore was not submitted). The first submit.sh of each
+    site was cut short (8 days in); the remaining days went in with submit_remaining.sh. Job lists: submitted_jobs.txt
+    in each month folder. All 18 jobs completed without NAME errors: 2 h 10 min to 3 h 50 min for most
+    days; WEY 4, 9 and 10 May 5-6 h and 1 May 8 h 55 min (back-runs into early April ran slower). Guernsey
+    22 May needed a release-met reader fix (two hours'' level-1 pressures 0.03 Pa apart; tolerance now
+    follows NAME''s printed resolution, test in tests/test_em27.py). mole_fractions/ (dev/scripts/em27/model_xch4.py,
+    diurnal_cycle.py): model - measured +4.7 ppb (GUE), +5.0 ppb (WEY); measured XCH4 falls about 0.12
+    ppb per degree of solar zenith angle, which the model does not do (docs/plan.md).'
+  finished: '2026-12-06'
 - id: GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_testday-2026-11-12
   project: name-satellite
   title: 'GOSAT-BRAZIL, GOSAT-1 v10.0, 1 Jan 2013: first full test day of the improved workflow'
@@ -191,6 +280,53 @@ campaigns:
   notes: 46 soundings in 22 release groups. Checks at processing (records/slurm-322988.out) - fates sum
     to the column weight within 3e-5 for every sounding. Footprint file copied from scratch on 2026-12-04
     (sha256 329d3e2f318538aced92a1d1dfba4e72fff2268b13b610f0afe3e9e625f0f15f).
+- id: GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_method-comparison-2026-12-04
+  project: name-satellite
+  title: 'GOSAT-BRAZIL, GOSAT-1 v10.0, 1 Jan 2013: legacy, improved and future set-ups, one change at
+    a time (runs A-E)'
+  purpose: Clean comparison of the methods for the simulated-mole-fraction slides (docs/method-comparison.md),
+    replacing the first comparison of runs made at different times. Same 46 soundings, one code version,
+    fixed seed; A legacy levels (17, X9, 19 km top), B improved, C B + deep convection New, D future method
+    30 days, E future method 10 days.
+  status: complete
+  prepared: '2026-12-04'
+  code:
+    commit: 8677871da767d8b30fbb22f5297e67ee7a98ef76
+    note: Branch method-comparison (stacked on mole-fractions); prepared by dev/scripts/method_comparison/prepare_runs.py.
+      Each run folder also has code_version.json from its main job.
+  config:
+    method: A legacy levels (prepare --legacy-levels), B improved (D19-D24), C B + --deep-convection=New,
+      D future.Options(max_age_hours=720, threads=4), E future.Options(threads=4)
+    met: UMG_Mk6PT
+    name_build: NAME 8.7.1, patched (fate records, X20)
+    options:
+      random_seed: Fixed
+      day: '2013-01-01'
+      soundings: 46
+      release_groups: 22 (A-C), 23 (D, E; one group of three repeat exposures straddles a 0.1 degree cell
+        edge)
+      threads: 4 (all runs)
+      max_age_hours: 720 (A-D), 240 (E)
+  outputs:
+  - footprints/A_legacy_setup/GOSAT1v10-BRAZIL-column_NAME_UMG_SOUTHAMERICA_inert_201301.nc
+  - footprints/B_improved/GOSAT1v10-BRAZIL-column_NAME_UMG_SOUTHAMERICA_inert_201301.nc
+  - footprints/C_convection/GOSAT1v10-BRAZIL-column_NAME_UMG_SOUTHAMERICA_inert_201301.nc
+  - footprints/D_future_30d/GOSAT-BRAZIL_GOSAT-1_v10.0_201301_future.nc
+  - footprints/E_future_10d/GOSAT-BRAZIL_GOSAT-1_v10.0_201301_future.nc
+  - records
+  - comparison
+  finished: '2026-12-05'
+  notes: 'NAME main runs on LOTUS2 (4 threads): A 1 h 33 min, B 1 h 50 min, C 1 h 33 min, D 6 h 19 min,
+    E 1 h 35 min; all inputError files empty. Processed 2026-12-05 (records/process_*.sbatch and their
+    logs). The sounding file is copied into records/. Simulated mole fractions: dev/scripts/method_comparison/compare_runs.py
+    (EDGAR 2013 and CAMS v23r2 Dec 2012 / Jan 2013 in /gws/ssde/j25b/acrg/mattrigby/fields/), with tests
+    of the loss to OH (CESM2-WACCM) and of wetlands (WetCHARTs) and fires (BB4CMIP6); its output (job
+    11844591, 5 Dec 2026; wetlands and fires included throughout) copied into comparison/.'
+  raw: /work/scratch-pw5/mattrigby/name-satellite/method_comparison_20261204/ (one folder per run A_legacy_setup
+    ... E_future_10d; runs.csv, submit_all.sh). 1-hour smoke test of the same set-ups in method_comparison_smoke_20261204/.
+  raw_status: on-scratch
+  cited_in:
+  - docs/method-comparison.md
 - id: GOSAT-BRAZIL_GOSAT-1_v10.0_201301_10day-2026-11-26
   project: name-satellite-future
   title: 'GOSAT-BRAZIL, GOSAT-1 v10.0, January 2013: first month with the future method'
@@ -316,13 +452,14 @@ campaigns:
     of the first 63 particles of every release (~1,000 per sounding column) beside the usual footprints;
     checks size, run cost and the representativeness of the sample. Also the first whole day in the species
     layout (D28).
-  status: in-progress
+  status: complete
   prepared: '2026-12-04'
   code:
     commit: aa1af062643a5c4cbcecd11fb911be652022e717
     note: Run with aa1af06 plus uncommitted changes to src/name_satellite/future/{__init__,setup,processing,trajectories}.py
       (each run folder has code_version.json); those changes are identical to commit be8143c (branch future-trajectories,
-      rebased on main 144968a).
+      rebased on main 144968a), which also processed the outputs. records/ holds the NAME timing and profile,
+      job scripts, code version and the sample check (dev/future/check_trajectory_sample.py).
   config:
     method: future method, species layout, trajectories (k = 63 per release, hourly)
     met: UMG_Mk6PT
@@ -335,7 +472,10 @@ campaigns:
       output_grids: nested
       trajectory_particles_per_release: 63
       trajectory_interval_hours: 1
-  outputs: []
+  outputs:
+  - footprints/GOSAT-BRAZIL_GOSAT-1_v10.0_201301_future.nc
+  - trajectories/GOSAT-BRAZIL_GOSAT-1_v10.0_201301_future_trajectories.nc
+  - records
   raw: /work/scratch-pw5/mattrigby/name-satellite/trajectories_day_20261204/GOSAT-BRAZIL_GOSAT-1_v10.0_201301_future/
     (1-h smoke tests in trajectories_smoke_20261204/ and trajectories_smoke2_20261204/)
   raw_status: on-scratch

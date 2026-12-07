@@ -176,6 +176,12 @@ it (no switches in shared code; its choices are `future.Options` fields), shared
 import `future`, and the legacy validation tests keep passing.
 - ☑ January 2013 month (10-day runs, nested grids, end positions); reader and notebook.
 - ☑ One species per sounding (D28): same footprints, 6–11× fewer field requests.
+- ◐ Optional particle trajectories ([future/trajectories.md](future/trajectories.md)): hourly
+  positions of the first *k* particles of every release, one netCDF file per month beside the
+  footprints (`future.trajectories`). First whole day done (7 Jan 2013, *k* = 63, campaign
+  `GOSAT-BRAZIL_GOSAT-1_v10.0_20130107_trajectories-2026-12-04`): no extra run cost, footprints
+  unchanged, sample as good as random; 117 MB of netCDF per day (~1.3 GB per month). Open: met
+  along the tracks; output on whole UTC hours instead of hours before the latest release.
 - ◐ Run-cost model and run sizing ([future/run-sizing.md](future/run-sizing.md), D29): threads,
   read contention and multi-day runs measured on Mk6 (2 threads, ~85 soundings per run).
 - ☐ **Outstanding: memory and met-reading time on the finer met (Mk8–Mk12).** Not yet measured;
