@@ -1,6 +1,6 @@
 """Step 6b, LEGACY method: where particles left the domain (boundary sensitivities).
 
-Used by ``legacy_pipeline`` (validation only). New runs use the particle-fate accounting of
+Used by ``legacy_pipeline`` (legacy track only). New runs use the particle-fate accounting of
 decision D13 in ``processing.py`` (``classify_fates``, ``release_fates``).
 
 Where this sits (see docs/workflow.md)

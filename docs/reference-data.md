@@ -2,7 +2,7 @@
 
 Legacy files used to validate this pipeline. They are **not in git**. Put them under `data/`, or
 point `NAME_SATELLITE_REFDATA` at a directory with the same layout. Paths and sha256 checksums are
-registered in `src/name_satellite/validation/refdata.py`, and `tests/test_refdata.py` checks them.
+registered in `src/name_satellite/legacy/refdata.py`, and `tests/test_refdata.py` checks them.
 
 ## GOSAT-BRAZIL, SOUTHAMERICA domain, 2013-01-01
 

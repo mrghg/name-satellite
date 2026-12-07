@@ -38,7 +38,7 @@ class Site:
         domain: the ``Domain`` its NAME runs use.
         lat_bounds, lon_bounds: soundings with lower <= value < upper are used (degrees).
         bin_size: (lat, lon) degrees for the legacy averaging ``observations.legacy_bin``, or
-            None (default) for none. Legacy validation only (X23).
+            None (default) for none. Legacy track only (X23).
         footprint_km: diameter of a sounding's ground footprint, for the release box.
         release_cell: which soundings share NAME releases (D20, ``release_groups``): "grid"
             (default) = soundings in the same NAME output grid cell; (dlat, dlon) = in the same
@@ -68,8 +68,8 @@ class Site:
 # South America: output grid of the 2019 mixing-ratio run (legacy input file
 # BackRun_SOUTHAMERICA_GOSAT-BRAZIL_column_20130101.txt, "Horizontal Grids" HGrid1: 190 x 357 cells
 # of 0.352 x 0.234 degrees, first cell centre -91.329, -60.981) and its dispersion domain (same
-# file, "Domains", copied verbatim): 4.0-5.4 degrees beyond the outer cell centres (W 5.0, E 5.35,
-# S 4.0, N 5.23), top 19 km agl.
+# file, "Domains", copied verbatim apart from the top): 4.0-5.4 degrees beyond the outer cell
+# centres (W 5.0, E 5.35, S 4.0, N 5.23). Legacy top 19 km agl (``LEGACY.domain_top_m``).
 SOUTHAMERICA = Domain(
     name="SOUTHAMERICA",
     grid=OutputGrid(nx=190, ny=357, dx=0.352, dy=0.234, x_min=-91.329, y_min=-60.981),

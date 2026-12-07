@@ -89,7 +89,7 @@ class DispersionDomain:
     x_max: float
     y_min: float
     y_max: float
-    z_max_m_agl: float = 19000.0  # legacy; new runs use 20,000 m (D21, domains.py)
+    z_max_m_agl: float = 20000.0  # improved (D21); legacy 19,000 m (LEGACY.domain_top_m, X10)
 
 
 DEEP_CONVECTION_CHOICES = ("No", "Old", "New")
@@ -99,7 +99,8 @@ DEEP_CONVECTION_CHOICES = ("No", "Old", "New")
 class RunSettings:
     """Everything about a day's NAME run apart from the releases themselves.
 
-    Defaults are the legacy satellite settings (2013 GOSAT-BRAZIL run) unless noted.
+    Defaults are the improved-track settings; where they differ from the legacy (2019 GOSAT)
+    ones, the comment says so and ``legacy.settings.LEGACY`` holds the legacy value.
     """
 
     run_name: str
@@ -125,10 +126,10 @@ class RunSettings:
     # (release_met.py); NAME's default is 100.
     max_field_output_groups: int = 1000
     threads: int = 1
-    random_seed: str = "Fixed"  # legacy used "Random (Parallel)"; "Fixed" makes runs repeatable
+    random_seed: str = "Fixed"  # repeatable runs; legacy "Random (Parallel)" (X19)
     min_bl_depth_m: float = 40.0  # legacy; the NAME demo declarations use 100 m
     # Maximum boundary-layer depth (m). None keeps the value in the NAME team's met declarations
-    # (4,000 m), as legacy. The GLIDE reference runs set 4,500 m.
+    # (4,000 m), as legacy.
     max_bl_depth_m: float | None = None
     # NAME's deep convection scheme: "No", "Old" or "New" (NAME documentation B01). Legacy and
     # the satellite runs use "No"; NAME's user guide recommends "New" for global met (A01
@@ -139,7 +140,7 @@ class RunSettings:
     surface_layer_depth_m: float = 40.0  # footprint layer 0-40 m (legacy ZGrid1)
     fate_z_coord: str = "m agl"  # legacy and D24 (boundary bins in m agl)
     # Add NAME's met columns (incl. Pressure, Pa) to each fate record. Added for D14 (pressure
-    # bins); since D24 (heights m agl) nothing uses the pressure. prepare.py still sets it True.
+    # bins); since D24 (heights m agl) nothing uses the pressure, and no workflow sets it.
     fate_met: bool = False
     integration: str = "all_releases"  # or "legacy_2019" (X18)
     # Request met at the release points in this run (release_met.py). Legacy used a separate run.

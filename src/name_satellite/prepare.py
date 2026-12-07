@@ -13,7 +13,7 @@ Each day has TWO NAME runs, because the release layers are scaled to the model's
   1. downloads the day's L2 file (``l2_files``; days without a file are skipped and reported);
   2. reads it and keeps good soundings in the site's box (``observations``: quality flag, defined
      pressure levels, pressures decreasing from the surface, lat/lon bounds); legacy binning only
-     if the site asks for it (validation only; none for GOSAT-BRAZIL);
+     if the site asks for it (legacy track only; none for GOSAT-BRAZIL);
   3. writes the observation file, keyed by sounding ID (D18), and ``day.json`` (what was asked);
   4. writes the met-only surface-pressure run (``surface_pressure``: model surface pressure and
      domain-top pressure at each sounding) and its job;
@@ -53,7 +53,7 @@ prepare only these days of the month. Two options exist only to compare set-ups 
 comparison, ``dev/scripts/method_comparison/``), never for production runs:
 ``--deep-convection=New`` (or Old) switches on NAME's deep convection (default No, as legacy);
 ``--legacy-levels`` releases the legacy way: 17 levels, only level 0 moved to the model surface
-pressure (X9), a 19 km domain top (X10) and the legacy particle rates (``LEGACY_LEVELS``).
+pressure (X9), a 19 km domain top (X10) and the legacy particle rates (all from ``LEGACY``).
 Both are recorded in ``day.json``. ``main-input`` is what each day's main job runs; it can be run
 by hand once the surface-pressure run has finished (it overwrites the files it writes). Then submit
 with ``bash submit.sh`` in the month folder.
@@ -134,6 +134,7 @@ import xarray as xr
 from name_satellite import em27
 from name_satellite.domains import SITES
 from name_satellite.l2_files import L2FileMissing, download_l2
+from name_satellite.legacy.settings import LEGACY
 from name_satellite.lotus import REPO, write_job_script, write_met_restore_job
 from name_satellite.met import (
     MAX_MET_DEFINITIONS,
@@ -197,12 +198,11 @@ EM27_CACHE = SCRATCH / "em27_cache"
 MET_ROOT = Path(os.environ.get("NAME_SATELLITE_MET", SCRATCH / "met"))
 THREADS = 4  # about 80% efficient (benchmark, dev/notes/name-behaviour.md)
 
-# The legacy release set-up, for comparing methods only (``--legacy-levels``): 17 levels (X10),
-# the last wholly above the 19 km legacy domain top, with only level 0 replaced by the model
-# surface pressure (X9, as legacy ``use_name_pressure``) and the legacy particle rates (30/s up
-# to level 12, 3/s above: ``releases.particles_per_second``). Production runs use D19, D21, D22.
-LEGACY_LEVELS = 17
-LEGACY_DOMAIN_TOP_M = 19000.0
+# ``--legacy-levels`` (for comparing methods only) takes the legacy release set-up from
+# ``LEGACY`` (legacy/settings.py): 17 levels (X10), the last wholly above the 19 km legacy domain
+# top, with only level 0 replaced by the model surface pressure (X9, as legacy
+# ``use_name_pressure``) and the legacy particle rates (30/s up to level 12, 3/s above; X25).
+# Improved runs use D19, D21 and D22.
 
 
 def read_day_table(product, site, day):
@@ -253,7 +253,7 @@ def select_soundings(table, site):
 def run_settings(
     site, run_folder, day, threads, test, ukv=False, deep_convection="No", legacy_levels=False
 ):
-    """NAME settings for one day's run (legacy defaults apart from the deviations adopted).
+    """NAME settings for one day's run (the improved track: ``RunSettings`` defaults).
 
     The met version must cover from 31 days before ``day`` to the day after (30-day travel plus
     margin); output goes to ``run_folder/output``, met to ``MET_ROOT/<met version>``. With
@@ -292,7 +292,7 @@ def run_settings(
                   "global_partitions": partitions}  # fmt: skip
     domain = site.domain.dispersion
     if legacy_levels:
-        domain = dataclasses.replace(domain, z_max_m_agl=LEGACY_DOMAIN_TOP_M)
+        domain = dataclasses.replace(domain, z_max_m_agl=LEGACY.domain_top_m)
     settings = RunSettings(
         run_name=run_folder.name,
         output_folder=str(run_folder / "output"),
@@ -318,7 +318,7 @@ def comparison_options(info):
 def levels_and_rates(product, legacy_levels):
     """(number of modelled levels, particle rates per level) for a product and release set-up."""
     if legacy_levels:
-        return LEGACY_LEVELS, None  # None: the legacy rule (releases.particles_per_second)
+        return LEGACY.n_levels, LEGACY.particle_rates()
     return MODELLED_LEVELS[product], PARTICLE_RATES[product]
 
 
@@ -328,7 +328,7 @@ def release_boxes(obs):
 
 
 def grouped_release_plan(
-    obs, site, n_levels, pressure_levels_hpa=None, particle_rates=None, release_seconds=60
+    obs, site, n_levels, particle_rates, pressure_levels_hpa=None, release_seconds=60
 ):
     """Release groups (D20) and their release plan for one day.
 
@@ -336,9 +336,9 @@ def grouped_release_plan(
         obs: the day's observation Dataset (one entry per sounding).
         site: the ``domains.Site`` (release cells, footprint size, output grid).
         n_levels: number of modelled levels (``releases.MODELLED_LEVELS``, D21).
+        particle_rates: particles/s per level (``releases.PARTICLE_RATES``, D22).
         pressure_levels_hpa: optional (sounding, level) levels to release at (D19-scaled).
-        particle_rates: particles/s per level (``releases.PARTICLE_RATES``, D22); default legacy.
-        release_seconds: length of each release (``releases.RELEASE_SECONDS``; 60 s legacy).
+        release_seconds: length of each release (``releases.RELEASE_SECONDS``; else 60 s).
 
     Returns:
         (plan, members): the release plan (one set of releases per group, with a
@@ -421,7 +421,7 @@ def prepare_day(
     obs = to_obs(table)
     n_levels, rates = levels_and_rates(product, legacy_levels)
     seconds = RELEASE_SECONDS.get(product, 60)
-    sounding_plan = build_release_plan(obs, n_levels=n_levels,
+    sounding_plan = build_release_plan(obs, n_levels=n_levels, particle_rates=rates,
                                        footprint_diameter_km=site.footprint_km,
                                        box_degrees=release_boxes(obs),
                                        release_seconds=seconds)  # fmt: skip

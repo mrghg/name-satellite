@@ -1,8 +1,8 @@
-"""Tests for name_satellite.validation (footprint comparison measures)."""
+"""Tests for name_satellite.legacy.compare (footprint comparison measures)."""
 
 import numpy as np
 
-from name_satellite.validation.compare import (
+from name_satellite.legacy.compare import (
     coarsen,
     histogram_difference,
     near_field_ratio,

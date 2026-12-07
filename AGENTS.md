@@ -7,6 +7,8 @@ Rebuild the ACRG NAME satellite-footprint pipeline (run + process) cleanly on JA
 Accuracy is paramount: **reproduce legacy behaviour first, then change it only deliberately.**
 
 ## Read before changing anything
+- `docs/tracks.md`: the three tracks (legacy, improved, future), which code belongs to each and
+  their settings side by side
 - `docs/plan.md`: phases and current status
 - `docs/decisions.md`: decisions already made (don't re-litigate without the user)
 - `docs/deviations.md`: every intentional difference from legacy output. **Add an entry for any
@@ -51,6 +53,11 @@ duplication and **disclosure**. This repository is meant to be shareable, so:
 - NAME files are read where they are installed (e.g. the met declarations on the NAME GWS),
   never copied into the repo.
 
+## Legacy settings live in one place
+Shared modules default to the **improved** settings. Every legacy setting is in `LEGACY`
+(`src/name_satellite/legacy/settings.py`), and legacy-track code passes it explicitly. Never put a
+legacy value back as a default in a shared module; add it to `LEGACY` instead.
+
 ## The experimental future method
 `src/name_satellite/future/` (docs: `docs/future/`) is a proposed new method, kept apart from the
 legacy-reproducing workflow: never add future switches to shared modules (its choices are
@@ -72,7 +79,7 @@ commit `docs/run-catalogue.yaml` and `docs/runs.md` (generated: never edit them 
 - Before committing: `uv run ruff check . && uv run ruff format --check . && uv run pytest`.
   Pre-commit runs ruff and gitleaks.
 - Never commit data, NAME output, `.nc` or `.txt.gz` files, credentials or tokens. Reference data
-  live in `data/` (git-ignored); register new ones in `src/name_satellite/validation/refdata.py` with a
+  live in `data/` (git-ignored); register new ones in `src/name_satellite/legacy/refdata.py` with a
   sha256, and in `docs/reference-data.md`.
 - Fail loudly: raise on inconsistent input. No silent `return None` (a major legacy problem).
 - Match records by explicit IDs (sounding ID, level, source name), never by file or row order.

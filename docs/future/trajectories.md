@@ -1,6 +1,6 @@
 # Future method: particle trajectories (draft)
 
-Branch `future-trajectories`. An optional extra output of the future-method runs (`scoping.md`)
+An optional extra output of the future-method runs (`scoping.md`)
 for people who want to look at the particle tracks themselves. The footprints are unchanged: the
 same runs write both.
 

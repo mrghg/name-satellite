@@ -33,8 +33,8 @@ import sys
 import numpy as np
 import xarray as xr
 
+from name_satellite.legacy.compare import shape_difference, total_ratio
 from name_satellite.releases import footprint_box_degrees
-from name_satellite.validation.compare import shape_difference, total_ratio
 
 FOOTPRINT_KM = 10.5  # GOSAT-1 (domains.GOSAT_BRAZIL.footprint_km)
 COARSENINGS = (1, 2, 4)

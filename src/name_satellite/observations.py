@@ -32,7 +32,7 @@ variables the pipeline uses, under explicit names and units:
 Filters (``quality_mask``, ``bad_pressure_mask``, ``level_order_mask``, ``mode_mask``,
 ``latlon_mask``) return boolean masks; apply them with ``select``. ``legacy_bin`` averages
 soundings within lat/lon bins exactly as the legacy ``acrg.satellite.gosat.binned_mean``
-(validation only; new runs share releases instead, ``release_groups``, D20).
+(legacy track only; new runs share releases instead, ``release_groups``, D20).
 
 Our observation file (``write_obs_file``)
 -----------------------------------------

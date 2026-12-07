@@ -29,15 +29,15 @@ import pandas as pd
 import xarray as xr
 
 from name_satellite.batching import split_batched_output
-from name_satellite.name_output import read_fields_folder, read_name_fate_file
-from name_satellite.validation.compare import histogram_difference, shape_difference, total_ratio
-from name_satellite.validation.legacy_files import read_legacy_met_folder
-from name_satellite.validation.legacy_pipeline import (
+from name_satellite.legacy.compare import histogram_difference, shape_difference, total_ratio
+from name_satellite.legacy.legacy_files import read_legacy_met_folder
+from name_satellite.legacy.legacy_pipeline import (
     legacy_particles_from_fate,
     process_legacy_inputs,
     write_legacy_fp_file,
 )
-from name_satellite.validation.refdata import ref_path
+from name_satellite.legacy.refdata import ref_path
+from name_satellite.name_output import read_fields_folder, read_name_fate_file
 
 LEGACY_RUN = ref_path("conc2018_input").parents[1]
 RUN_NAME = "SOUTHAMERICA_GOSAT-BRAZIL_column"

@@ -1,12 +1,13 @@
-# Future method: scoping (branch `future-method`)
+# Future method: scoping
 
-The project has three levels:
+The project has three tracks ([../tracks.md](../tracks.md)):
 
-1. **Reproduce** the legacy satellite pipeline (done: stages 1–2, docs/plan.md).
-2. **Improve** it and fix its bugs, keeping the footprint file as close as possible to what the
-   inversion code reads now (main branch: D-decisions, X-deviations, the D23 file).
-3. **A new, future-proof method**: this note. Nothing here changes level 2. Work stays on this
-   branch until the group decides.
+1. **Legacy**: reproduce the legacy satellite pipeline (done: stages 1–2, docs/plan.md).
+2. **Improved**: fix its bugs, keeping the footprint file as close as possible to what the
+   inversion code reads now (D-decisions, X-deviations, the D23 file).
+3. **Future**: a new, future-proof method; this note. Nothing here changes the improved track:
+   the code lives in `src/name_satellite/future/`, which the shared modules never import, until
+   the group decides.
 
 ## The idea
 

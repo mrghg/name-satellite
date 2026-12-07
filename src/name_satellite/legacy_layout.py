@@ -1,4 +1,4 @@
-"""Write new runs' column footprints in the LEGACY file layout (for now, for EM27 sites; D31).
+"""Write improved-track column footprints in the LEGACY file layout (for now, EM27 sites; D31).
 
 Where this sits (see docs/workflow.md)
 --------------------------------------
@@ -6,7 +6,7 @@ Where this sits (see docs/workflow.md)
     -> **this module** -> legacy-layout files read by the group's current inversion code
 
 The group's inversion reads time-keyed legacy files: a footprint file per site and month (the
-layout of ``validation.legacy_pipeline.write_legacy_fp_file``, acrg 75793919) and daily
+layout of ``legacy.legacy_pipeline.write_legacy_fp_file``, acrg 75793919) and daily
 observation files (``acrg.satellite`` ``output``). The runs and footprints are the current
 pipeline's (D13, D19-D24); only the layout is legacy. Differences from legacy files:
 
@@ -21,7 +21,7 @@ pipeline's (D13, D19-D24); only the layout is legacy. Differences from legacy fi
 
 Command line::
 
-    uv run python -m name_satellite.legacy_output MONTH_FOLDER OUT_FOLDER [--species=ch4,co2,co]
+    uv run python -m name_satellite.legacy_layout MONTH_FOLDER OUT_FOLDER [--species=ch4,co2,co]
 
 MONTH_FOLDER is ``prepare``'s month folder; every day folder in it is processed (``processing``).
 OUT_FOLDER gets ``footprints/`` (one file per species) and ``obs/<SITE>/`` (one file per day and
@@ -37,9 +37,9 @@ import pandas as pd
 import xarray as xr
 
 from name_satellite.em27 import SPECIES, table_names
+from name_satellite.legacy.legacy_pipeline import write_legacy_fp_file
 from name_satellite.processing import process_day
 from name_satellite.releases import RELEASE_SECONDS
-from name_satellite.validation.legacy_pipeline import write_legacy_fp_file
 
 FACE_DIMS = {"n": "lon", "s": "lon", "e": "lat", "w": "lat"}
 

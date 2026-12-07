@@ -52,7 +52,7 @@ from name_satellite.future.mole_fractions import (
     field_on_coarse_grid,
     fluxes_on_levels,
 )
-from name_satellite.validation.refdata import ref_path
+from name_satellite.legacy.refdata import ref_path
 
 EARTH_RADIUS_KM = 6371.0
 DISTANCE_BANDS_KM = [0, 300, 1000, 3000, 1e9]

@@ -52,7 +52,7 @@ straight from the retrieval usually start above the model ground, and occasional
   scale itself, with ``model_surface_pressure_hpa``, for ungrouped soundings.)
 * Without either, the retrieval's own levels are used unchanged (``prepare_day``'s provisional
   plan, which only fixes positions, times and the number of releases).
-* Legacy (validation only): the 2013 legacy runs replaced p[0] alone by a surface pressure from a
+* Legacy track only: the 2013 legacy runs replaced p[0] alone by a surface pressure from a
   separate NAME run (``use_name_pressure=True``; docs/deviations.md X9). Pass
   ``surface_pressure_hpa`` to reproduce that.
 """
@@ -248,7 +248,10 @@ RELEASE_SECONDS = {"EM27 PROFFAST v2.4": 3600}
 
 
 def particles_per_second(level_number, level_split=12, low_rate=30, high_rate=3):
-    """Particle release rate for a level (legacy rule from ``BackRuns_satellite.scr``).
+    """Particle release rate for a level (legacy rule from ``BackRuns_satellite.scr``; X25).
+
+    Used through ``legacy.settings.LEGACY.particle_rates()``; the improved runs use
+    ``PARTICLE_RATES`` (D22).
 
     Levels at or below ``level_split`` release ``low_rate`` particles per second; higher levels
     release ``high_rate`` (they are assumed to contribute little to surface sensitivity).
@@ -299,14 +302,14 @@ ID_COLUMNS = ("release_group", "sounding_id")
 
 def build_release_plan(
     obs,
-    n_levels=17,
+    *,
+    n_levels,
+    particle_rates,
     release_seconds=60,
-    level_split=12,
     footprint_diameter_km=10.5,
     surface_pressure_hpa=None,
     box_degrees=None,
     model_surface_pressure_hpa=None,
-    particle_rates=None,
 ):
     """One row per NAME release (source) for one day of soundings.
 
@@ -315,13 +318,17 @@ def build_release_plan(
             format (``observations.to_obs``, dim ``sounding_id``), the group points of
             ``release_groups.release_points`` (new runs), or the legacy one (dim ``time``). Uses
             ``time``, ``lon``, ``lat`` and ``pressure_levels`` (hPa).
-        n_levels: retrieval levels released per sounding, from the surface (legacy 17).
-        release_seconds: length of each release (legacy 60 s).
-        level_split, footprint_diameter_km: see ``particles_per_second``, ``footprint_box_degrees``.
-        particle_rates: optional particles/s for each level 1..n_levels (e.g.
-            ``PARTICLE_RATES[product]``, D22); default the legacy ``level_split`` rule.
+        n_levels: retrieval levels released per sounding, from the surface: improved
+            ``MODELLED_LEVELS[product]`` (D21), legacy ``LEGACY.n_levels`` (17). No default, so
+            every caller says which set-up it uses.
+        particle_rates: particles/s for each level 1..n_levels: improved
+            ``PARTICLE_RATES[product]`` (D22), legacy ``LEGACY.particle_rates()``
+            (``particles_per_second``). No default, as ``n_levels``.
+        release_seconds: length of each release (s; 60 s for the satellites, legacy and improved;
+            ``RELEASE_SECONDS`` for EM27).
+        footprint_diameter_km: see ``footprint_box_degrees``.
         surface_pressure_hpa: optional per-sounding replacement of level 0 (legacy X9;
-            validation runs only).
+            legacy track only).
         model_surface_pressure_hpa: optional per-sounding model surface pressure (hPa); every
             level is scaled to it (``scale_to_model_surface``, D19). The default for new runs.
         box_degrees: optional (dlon, dlat) arrays per sounding, overriding the footprint box (e.g.
@@ -348,18 +355,15 @@ def build_release_plan(
     times = pd.to_datetime(obs["time"].values).floor("s")
     n_points = len(times)
     # The ID column is named after the input's ID: "release_group" for the group points of new
-    # runs (D20), "sounding_id" for per-sounding plans (met-only run, validation; D18).
+    # runs (D20), "sounding_id" for per-sounding plans (met-only run, legacy track; D18).
     id_name = next((name for name in ID_COLUMNS if name in obs.variables), None)
     point_ids = obs[id_name].values if id_name is not None else None
     if surface_pressure_hpa is not None and model_surface_pressure_hpa is not None:
         raise ValueError("Give surface_pressure_hpa (legacy) or model_surface_pressure_hpa")
-    if particle_rates is None:
-        rates = [particles_per_second(level, level_split) for level in range(1, n_levels + 1)]
-    else:
-        # Whole rates stay integers (GOSAT); EM27's hour-long releases use 0.5/s (30 per minute).
-        rates = [int(r) if float(r).is_integer() else float(r) for r in particle_rates]
-        if len(rates) != n_levels or min(rates) <= 0:
-            raise ValueError(f"Need {n_levels} positive particle rates; got {particle_rates}")
+    # Whole rates stay integers (GOSAT); EM27's hour-long releases use 0.5/s (30 per minute).
+    rates = [int(r) if float(r).is_integer() else float(r) for r in particle_rates]
+    if len(rates) != n_levels or min(rates) <= 0:
+        raise ValueError(f"Need {n_levels} positive particle rates; got {particle_rates}")
     rows = []
     for p in range(n_points):
         levels = obs["pressure_levels"].values[p]

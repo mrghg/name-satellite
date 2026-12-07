@@ -14,9 +14,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from name_satellite.legacy.legacy_files import read_legacy_met_folder
+from name_satellite.legacy.refdata import ref_path
 from name_satellite.release_met import read_release_met
-from name_satellite.validation.legacy_files import read_legacy_met_folder
-from name_satellite.validation.refdata import ref_path
 
 LEGACY_RUN = ref_path("conc2018_input").parents[1]
 RUN_NAME = "SOUTHAMERICA_GOSAT-BRAZIL_column"

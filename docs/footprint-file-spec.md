@@ -1,7 +1,9 @@
 # NAME satellite footprint file: draft specification
 
-Draft, revised 2026-11-12 (Matt Rigby). Under review by the group: until it is agreed, the pipeline
-still writes the legacy layout (`legacy_pipeline.write_legacy_fp_file`). Discussion copy:
+Draft, revised 2026-11-12 (Matt Rigby). Under review by the group. The improved track writes this
+file (`processing.write_footprint_file`); the legacy layout is still written by the legacy track
+(`legacy.legacy_pipeline.write_legacy_fp_file`) and, for the EM27 sites, by `legacy_layout` (D31).
+Discussion copy:
 https://claude.ai/artifact/DazSraoqEokkCNLXaPRmRr
 
 ## Purpose and scope

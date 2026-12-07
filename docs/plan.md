@@ -46,7 +46,7 @@ Status key: ☐ not started, ◐ in progress, ☑ done.
   level, position and box, pressure centre and thickness, times and particle rate. ☐ Optional
   per-release weight (deferred option (a)).
 - ☑ Bottom layer (D19): new runs scale every level to the model surface pressure, from a met-only
-  NAME run before the main run (`surface_pressure.py`, chained by `prepare.py`); validation runs
+  NAME run before the main run (`surface_pressure.py`, chained by `prepare.py`); legacy-track runs
   use the legacy NAME surface pressure (D16). ☑ Effect against the retrieval's own levels on
   1 Jan 2013 (30-day runs, same seed, jobs 66679485/6/8, `dev/scripts/method_studies/prepare_d19_comparison.py`,
   `compare_d19.py`; 46 soundings): column footprint total median +2.6% (5-95% −2.9 to +10.5%),
@@ -59,7 +59,8 @@ Status key: ☐ not started, ◐ in progress, ☑ done.
   level j ↔ release level j+1 by number (not legacy nearest pressure).
 - ☑ Modelled levels (D21, X10): levels wholly inside a 20 km agl domain (16 for the GOSAT
   products), prior above; per-sounding checks of the domain top (from the met-only run) and the
-  modelled column weight (≥ 0.85). ☐ Measure the effect against 17 levels / 19 km.
+  modelled column weight (≥ 0.85). ☑ Effect against 17 levels / 19 km: method comparison, runs A
+  and B ([method-comparison.md](method-comparison.md)).
 - ☑ Particle rates (D22, `releases.PARTICLE_RATES`): 30/s for levels 1–13, 10/s for level 14,
   3/s for 15–16; from the stage 1 seed pair (`dev/scripts/method_studies/analyse_level_noise.py`).
 
@@ -123,7 +124,7 @@ Status key: ☐ not started, ◐ in progress, ☑ done.
 
 ## Phase 6: Processing ◐ (legacy reproduction ☑)
 - ☑ Satellite path of `NAME_processing.process()` ported as small functions (`footprints.py`,
-  `validation/boundary_histograms.py`, `validation/column.py`, `validation/legacy_pipeline.py`): reproduces the production `fp` file
+  `legacy/boundary_histograms.py`, `legacy/column.py`, `legacy/legacy_pipeline.py`): reproduces the production `fp` file
   for all of January 2013 (26 days bit-identical, 5 with one cell one rounding step off).
 - ☑ Lossless storage option (X7).
 - ◐ New footprint file format keyed by `sounding_id`, following the group's site footprint files
@@ -154,9 +155,12 @@ Status key: ☐ not started, ◐ in progress, ☑ done.
   as counted in the fate records (a 10/s release gives 600, not 601: dev/notes/name-behaviour.md).
 - ☐ `srr` output (D4).
 
-## Phase 7: Fix legacy bugs (each a logged deviation)
-- Candidates are listed in [deviations.md](deviations.md). Each fix comes with a test that
-  quantifies its effect on the 2013-01-01 and January 2013 footprints.
+## Phase 7: Fix legacy bugs (each a logged deviation) ☑ (the improved track)
+- Every fix is a deviation in [deviations.md](deviations.md), with the test or run that measured
+  it; the adopted ones are the improved track's defaults and are listed in each footprint file
+  (`processing.DEVIATIONS_APPLIED`). The legacy values are kept in `LEGACY`
+  (`legacy/settings.py`, 7 Dec 2026), so legacy runs can still be set up
+  ([tracks.md](tracks.md)). Remaining candidates: X8, X16.
 
 ## Phase 8: New capability
 - NAME 8.7.1 with Mk11/Mk12 met; end-to-end run of one recent day on LOTUS2.
@@ -173,7 +177,7 @@ Status key: ☐ not started, ◐ in progress, ☑ done.
 Developed alongside the phases above, on short branches off main; see
 [future/scoping.md](future/scoping.md). Rules: the legacy-reproducing workflow does not change for
 it (no switches in shared code; its choices are `future.Options` fields), shared modules never
-import `future`, and the legacy validation tests keep passing.
+import `future`, and the legacy tests keep passing.
 - ☑ January 2013 month (10-day runs, nested grids, end positions); reader and notebook.
 - ☑ One species per sounding (D28): same footprints, 6–11× fewer field requests.
 - ◐ Optional particle trajectories ([future/trajectories.md](future/trajectories.md)): hourly
@@ -207,13 +211,13 @@ import `future`, and the legacy validation tests keep passing.
   it on / off, enhancement ratio median 1.01 (10–90%: 0.86–2.57), 0.99 within 300 km
   (`explain_mole_fraction_differences.py`). ◐ Being redone cleanly: five set-ups on one day,
   one change at a time ([method-comparison.md](method-comparison.md); runs submitted
-  2026-12-04). ☐ Sample the field at the exit / end times (needs a field covering the
-  soundings' period).
+  2026-12-04). ◐ Sample the field at the exit / end times: done for the EM27 analysis (each
+  bin on its exit day, `dev/scripts/em27/model_xch4.py`); not yet for the GOSAT comparisons.
 
 ## Ground-based EM27/SUN columns (D31)
 - ☑ Reader (`em27.py`): hourly soundings for XCH4, XCO2, XCO on the 20-level layout; EM27 sites
   in the EUROPE domain (`domains.py`); `prepare` reads EM27 days; per-species processing; legacy
-  layout files (`legacy_output.py`).
+  layout files (`legacy_layout.py`).
 - ☑ First test: Weybourne, May 2025 (Mk11 met; 22 days, 138 hourly soundings; 1-minute releases,
   global met, one field per release): every run completed (2.3-5.4 h on 4 threads, at most
   16.1 GB). Superseded by D31 (hourly releases), D32 and D33; its files were deleted on

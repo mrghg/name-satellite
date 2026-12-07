@@ -1,7 +1,7 @@
 # Future method: footprint file format (draft)
 
 One netCDF-4 file per month, written by `name_satellite.future.processing`
-(`<SITE>_<PRODUCT>_<YYYYMM>_future.nc`). Branch `future-method`; see `scoping.md` for the method.
+(`<SITE>_<PRODUCT>_<YYYYMM>_future.nc`). Code: `src/name_satellite/future/`; see `scoping.md` for the method.
 Everything here is a draft for the group to test in the inversion code.
 
 ## Grids

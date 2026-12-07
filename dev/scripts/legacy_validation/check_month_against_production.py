@@ -18,10 +18,10 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
+from name_satellite.legacy.legacy_files import read_legacy_met_folder
+from name_satellite.legacy.legacy_pipeline import process_legacy_inputs, write_legacy_fp_file
+from name_satellite.legacy.refdata import ref_path
 from name_satellite.name_output import read_acrg_particle_file, read_fields
-from name_satellite.validation.legacy_files import read_legacy_met_folder
-from name_satellite.validation.legacy_pipeline import process_legacy_inputs, write_legacy_fp_file
-from name_satellite.validation.refdata import ref_path
 
 TAG = "SOUTHAMERICA_GOSAT-BRAZIL_column"
 RELEASE_SECONDS = 60.0

@@ -13,7 +13,7 @@ Run:  uv run python dev/scripts/legacy_validation/reproduce_legacy_sources.py
 import numpy as np
 import xarray as xr
 
-from name_satellite.validation.refdata import ref_path
+from name_satellite.legacy.refdata import ref_path
 
 N_LEVELS = 17
 
