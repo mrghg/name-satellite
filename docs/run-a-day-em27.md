@@ -28,6 +28,42 @@ Expect about **4 hours** of LOTUS2 time for the NAME run with UKV met (2–4 h f
 | Field output | one field per release | one NAME species per sounding and gas (XCH4, XCO2, XCO), so NAME writes each column footprint directly (D33) |
 | Processing | `processing`: one footprint file per month | `legacy_layout`: per gas, a footprint file per month and an observation file per day, in the legacy layout the inversion reads now |
 
+## Why there are files besides the NAME input
+
+`prepare` (step 1) writes the observation file and `day.json`. The day's main job then starts with
+`prepare main-input`, which reads the surface-pressure run and writes the CSV files and NAME's
+`input.txt` together, from the same tables, just before NAME starts. The CSV files are those
+tables in readable form, keyed by sounding ID, so that a person can check every number that went
+into `input.txt`. Processing reads some of them back and matches NAME's output to soundings by
+these IDs, never by row order.
+
+| File | Written by | What it records | Read by |
+|---|---|---|---|
+| `obs_EM27-<CODE>_YYYYMMDD.nc` | `prepare` | the hourly soundings: mean XCH4/XCO2/XCO, uncertainties, levels, pressure weights, averaging kernels and priors | `main-input`; processing (column weights per gas; the legacy-layout observation files) |
+| `day.json` | `prepare` | what was asked (product, site, day, threads, `ukv`) and the code version that prepared it | `main-input`, processing |
+| `surface_pressure.csv` | `main-input` | where each sounding's column starts (the instrument, or the model ground if the instrument is below it) | for checking |
+| `release_groups.csv`, `release_plan.csv` | `main-input` | which releases make up each sounding; each release's position, time window, box size and particle rate | processing |
+| `species.csv` | `main-input` | which NAME species carries which sounding and gas | processing |
+| `column_weights.csv` | `main-input` | how strongly each release emits each species (pressure weight × averaging kernel) | for checking (processing recomputes the weights from the observation file) |
+| `code_version.json` | `main-input` | the code version that wrote the NAME input (it can differ from `prepare`'s) | provenance |
+
+**The levels.** The column uses the satellite pipeline's 20-level layout, so the same code runs
+unchanged (D31). Levels 0–15 are our own layers, evenly spaced in pressure from the instrument up
+to 100 hPa. They are not the instrument's levels: its kernel and prior are averaged onto them.
+NAME releases particles on these 16. Levels 16–19 (50, 10, 1 and 0.1 hPa) lie above NAME's 20 km
+domain top, so nothing is released there; the inversion leaves them to the prior, as for GOSAT.
+The 16 modelled levels carry 91–96% of each gas's column weight (Weybourne, 12 May 2025).
+
+**The species.** NAME gets one species per sounding and gas (D33): 12 hourly soundings × 3 gases
+= 36 on the example day. The 16 releases of a sounding all emit its species, each at the strength
+in `column_weights.csv`. So each NAME output field is already a column footprint for one gas,
+instead of 192 per-level fields to sum afterwards. XCO2 and XCO use the same particles as XCH4,
+at a small extra cost (not measured separately). NAME always runs all three gases
+(`releases.COLUMN_GASES`); processing can be limited to one (`legacy_layout --species=ch4`).
+
+**One run per day.** Each day is a separate NAME run with its own `output/` folder. So
+`Particles_C1.txt` and the other output files of one day never overwrite another day's.
+
 ## 0. Before you start
 
 As run-a-day.md, step 0. You also need read access to the EM27 files
@@ -105,7 +141,7 @@ In `20250512/`, as run-a-day.md step 3, with these differences:
 |---|---|
 | `surface_pressure.csv` | `retrieval_hpa` is the measured pressure at the instrument, `model_hpa` the model's surface pressure (ratio within 0.9–1.1, or the job stops). `release_surface_hpa` is where the layers start: the instrument, unless it lies below the model ground (D31). `level0_above_model_ground_m` is the instrument's height above the model ground: about 30 m at Weybourne with UKV, an open question (below). `domain_top_hpa` is about 55 hPa here, above the top of layer 16 (75 hPa) |
 | `release_plan.csv` | 16 rows per sounding: `release_start` is the end of the hour and `release_end` its start (NAME runs backwards), `dlon`/`dlat` a 1 km box, `particles_per_second` 0.5 |
-| `species.csv` | one row per sounding and gas (36 here): `sounding_id`, `gas`, and the NAME species that carries it (`C1_XCH4`, `C1_XCO2`, ...) |
+| `species.csv` | one row per sounding and gas (36 here: 12 soundings × 3 gases): `sounding_id`, `gas`, and the NAME species that carries it (`C1_XCH4`, `C1_XCO2`, ...) |
 | `column_weights.csv` | one row per sounding, gas and level (576 here): `weight` = pressure weight × that gas's averaging kernel, the strength at which the release emits that species. Per sounding and gas, the weights sum to the modelled share of the column |
 | `input.txt` | as for a satellite day, plus a `Species:` and `Species Uses:` block (one species per row of `species.csv`); the sources emit all their group's species, and there is one field request per species, not per release. The `NWP Met Module Instances:` block lists the UKV partitions before the global ones |
 
@@ -124,7 +160,7 @@ As run-a-day.md step 4. In `20250512/output/` (107 MB here):
 |---|---|
 | `Fields_grid1_C1_T1_<start>.txt` | one column per **species** (36), not per release: each column is already a sounding's column footprint for one gas (`ppm s`, before conversion), on the EUROPE grid (391 × 293 cells of 0.352° × 0.234°). The header rows name the species (`C1_XCH4`, ...) |
 | `Particles_C1.txt` | the particle-fate records (about 346,000 here) |
-| `ReleaseMet_S<nnnn>_C1.txt` | met at each sounding's lowest release (12 files) |
+| `ReleaseMet_S<nnnn>_C1.txt` | a diagnostic only (12 files): one point record per sounding of the met at its lowest release (temperature, pressure, wind, boundary-layer depth, surface pressure), because the legacy footprint files have these variables (X21). It does not limit the transport: NAME moves every particle, from all 16 levels, through the full 3-D met |
 
 ## 5. Process into legacy-layout files (sci node, ~10 s, < 1 GB)
 
