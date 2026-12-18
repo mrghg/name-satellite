@@ -80,7 +80,7 @@ SITE_FOLDERS = {
 }
 
 N_LEVELS = 20
-MODELLED_TOP_HPA = 100.0  # level 15; its layer's top (~70 hPa, ~18 km) is inside the domain
+MODELLED_TOP_HPA = 100.0  # level 15; its layer (about 130-75 hPa; top ~18 km) is inside the domain
 UPPER_LEVELS_HPA = (50.0, 10.0, 1.0, 0.1)  # levels 16-19, as the GOSAT OCPR retrievals
 SUBLAYERS = 200  # pressure steps per layer for the dry-air weighted means
 
