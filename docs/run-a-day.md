@@ -198,3 +198,7 @@ match the legacy production footprints of the same day to 0.003 (plan.md, Phase 
 - [decisions.md](decisions.md) (D-numbers) and [deviations.md](deviations.md) (X-numbers): what
   differs from the legacy pipeline, and why.
 - [jasmin.md](jasmin.md): LOTUS2 queues, storage, paths.
+- [dev/scripts/replicates/replicates.py](../dev/scripts/replicates/replicates.py) and
+  [notebooks/compare-replicates.ipynb](../notebooks/compare-replicates.ipynb): run a day several
+  times with different random numbers (`prepare --random-seed=Random`) and map where the footprint
+  is noisy.
