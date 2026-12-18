@@ -153,7 +153,10 @@ campaigns:
     the site; UKV boundary layer at release 46-109 m (global 154-269 m), UKV ground ~30 m below the instrument
     (to check). Slant path (UKV run): enhancement changes at most +0.13 ppb (17 UTC). 7 Dec 2026: legacy_layout/:
     legacy-format netCDF (footprints per gas and month, observations per day and gas) written 7 Dec 2026
-    with name_satellite.legacy_layout at commit 56f7a1d.'
+    with name_satellite.legacy_layout at commit 56f7a1d. 18 Dec 2026: global attributes creator_name,
+    creator_email, institution (the data provider, em27.DATA_CREATOR) and sampling_period ("3600" s) added
+    in place to every legacy_layout obs file, data unchanged (checked by hash), as legacy_layout writes
+    them from PR #11 (branch em27-obs-file-metadata, 5ad3add).'
 - id: EM27-WEY_20250512_ukv-species-test-2026-12-02
   project: name-em27
   title: 'EM27/SUN Weybourne, 12 May 2025: UKV nested in global met, one species per column and gas'
@@ -242,7 +245,10 @@ campaigns:
     diurnal_cycle.py): model - measured +4.7 ppb (GUE), +5.0 ppb (WEY); measured XCH4 falls about 0.12
     ppb per degree of solar zenith angle, which the model does not do (docs/plan.md). 7 Dec 2026: legacy_layout/:
     legacy-format netCDF (footprints per gas and month, observations per day and gas) written 7 Dec 2026
-    with name_satellite.legacy_layout at commit 56f7a1d.'
+    with name_satellite.legacy_layout at commit 56f7a1d. 18 Dec 2026: global attributes creator_name,
+    creator_email, institution (the data provider, em27.DATA_CREATOR) and sampling_period ("3600" s) added
+    in place to every legacy_layout obs file, data unchanged (checked by hash), as legacy_layout writes
+    them from PR #11 (branch em27-obs-file-metadata, 5ad3add).'
   finished: '2026-12-06'
 - id: GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_testday-2026-11-12
   project: name-satellite
