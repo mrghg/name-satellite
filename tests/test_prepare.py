@@ -168,3 +168,38 @@ def test_comparison_options_legacy_levels_and_convection(tmp_path, monkeypatch):
     text = (run / "input.txt").read_text()
     assert ", 19000.0, Yes," in text  # 19 km domain top
     assert "Dispersion Domain, New," in text
+
+
+def test_random_seed_is_recorded_and_written(tmp_path, monkeypatch):
+    # --random-seed=Random: the NAME input says Random, day.json records it, and a day prepared
+    # without the option still says Fixed (the default, so earlier outputs do not change).
+    l2 = write_l2(
+        tmp_path / "UoL-GHG-L2-CH4-GOSAT-OCPR-20130101-fv10.0.nc",
+        [-10.0, -11.0],
+        [-50.0, -51.0],
+        ["2013-01-01 15:00", "2013-01-01 15:00"],
+        pressure_weight=WEIGHTS,
+    )
+    monkeypatch.setattr(prepare, "download_l2", lambda product, day, cache: l2)
+    prepare.prepare_day("GOSAT-1 v10.0", GOSAT_BRAZIL, "2013-01-01", tmp_path / "a",
+                        random_seed="Random")  # fmt: skip
+    prepare.prepare_day("GOSAT-1 v10.0", GOSAT_BRAZIL, "2013-01-01", tmp_path / "b")
+    info_a = json.loads((tmp_path / "a" / "20130101" / "day.json").read_text())
+    info_b = json.loads((tmp_path / "b" / "20130101" / "day.json").read_text())
+    assert info_a["random_seed"] == "Random"
+    assert "random_seed" not in info_b
+    assert prepare.comparison_options(info_a)["random_seed"] == "Random"
+    assert prepare.comparison_options(info_b)["random_seed"] == "Fixed"
+    assert (
+        ", Random, " in (tmp_path / "a" / "20130101" / "surface_pressure" / "input.txt").read_text()
+    )
+    assert (
+        ", Fixed, " in (tmp_path / "b" / "20130101" / "surface_pressure" / "input.txt").read_text()
+    )
+
+
+def test_random_seed_must_be_a_name_choice(tmp_path):
+    import pytest
+
+    with pytest.raises(ValueError, match="random-seed"):
+        prepare.prepare_day("GOSAT-1 v10.0", GOSAT_BRAZIL, "2013-01-01", tmp_path, random_seed="42")

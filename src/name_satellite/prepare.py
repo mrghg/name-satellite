@@ -74,7 +74,7 @@ Written now, by ``prepare_month``:
 * ``YYYYMMDD/obs_<SITE>_<YYYYMMDD>.nc``: the observation file (``observations.to_obs``; netCDF, one
   entry per sounding, dim ``sounding_id``). Read by ``write_main_input`` and ``processing``.
 * ``YYYYMMDD/day.json``: product, site, day, threads, test (and ``deep_convection``,
-  ``legacy_levels`` when set): what was asked. Read by
+  ``legacy_levels``, ``random_seed`` when set): what was asked. Read by
   ``write_main_input`` and ``processing``.
 * ``YYYYMMDD/job.sbatch``: the main job (patched NAME, ``met.PATCHED_NAME_DIR``, X20).
 * ``YYYYMMDD/surface_pressure/soundings.csv``: one row per sounding: ``sounding`` (label S0001,
@@ -146,6 +146,7 @@ from name_satellite.met import (
     ukv_version_for_period,
 )
 from name_satellite.name_input import (
+    RANDOM_SEED_CHOICES,
     RunSettings,
     run_timing,
     write_met_definition,
@@ -251,7 +252,15 @@ def select_soundings(table, site):
 
 
 def run_settings(
-    site, run_folder, day, threads, test, ukv=False, deep_convection="No", legacy_levels=False
+    site,
+    run_folder,
+    day,
+    threads,
+    test,
+    ukv=False,
+    deep_convection="No",
+    legacy_levels=False,
+    random_seed="Fixed",
 ):
     """NAME settings for one day's run (the improved track: ``RunSettings`` defaults).
 
@@ -302,6 +311,7 @@ def run_settings(
         met_folder=str(MET_ROOT / met_version.name),
         threads=threads,
         deep_convection=deep_convection,
+        random_seed=random_seed,
         **nested,
     )
     if test:
@@ -312,7 +322,8 @@ def run_settings(
 def comparison_options(info):
     """The set-up comparison options recorded in a ``day.json`` (defaults when absent)."""
     return {"deep_convection": info.get("deep_convection", "No"),
-            "legacy_levels": info.get("legacy_levels", False)}  # fmt: skip
+            "legacy_levels": info.get("legacy_levels", False),
+            "random_seed": info.get("random_seed", "Fixed")}  # fmt: skip
 
 
 def levels_and_rates(product, legacy_levels):
@@ -363,6 +374,7 @@ def prepare_day(
     ukv=False,
     deep_convection="No",
     legacy_levels=False,
+    random_seed="Fixed",
 ):
     """Prepare one day: observation file, surface-pressure run and the main job.
 
@@ -380,15 +392,21 @@ def prepare_day(
         test: 1-hour travel and the debug queue.
         ukv: nest UKV met inside the global met (D32; EUROPE domain only).
         deep_convection, legacy_levels: set-up comparison only (module docstring).
+        random_seed: NAME's ``Random Seed`` option: "Fixed" (default: repeatable), "Random" or
+            "Random (Parallel)" (a new sequence each run; for noise tests). Not a number: NAME
+            takes none.
 
     Returns:
         A summary dict (one row of summary.csv).
 
     Raises:
         ValueError if the day has more than ``release_met.MAX_SOUNDINGS`` soundings (one met-only
-        run cannot sample more), or a met-version change falls in the day's met period.
+        run cannot sample more), a met-version change falls in the day's met period, or
+        ``random_seed`` is not a NAME choice.
     """
     day = pd.Timestamp(day)
+    if random_seed not in RANDOM_SEED_CHOICES:
+        raise ValueError(f"--random-seed must be one of {RANDOM_SEED_CHOICES}, not {random_seed!r}")
     if legacy_levels and product in COLUMN_GASES:
         raise ValueError(f"--legacy-levels is for the satellite products, not {product}")
     row = {"day": f"{day:%Y-%m-%d}", "status": "", "l2_soundings": 0, "soundings": 0, "sources": 0}
@@ -413,6 +431,8 @@ def prepare_day(
             "test": test, "ukv": ukv, "prepared_with": code_version()}  # fmt: skip
     if deep_convection != "No" or legacy_levels:
         info.update(deep_convection=deep_convection, legacy_levels=legacy_levels)
+    if random_seed != "Fixed":
+        info["random_seed"] = random_seed
     (run_folder / "day.json").write_text(json.dumps(info, indent=2) + "\n")
 
     # Provisional plans from the retrieval's own levels: times and positions are final (only the
@@ -428,7 +448,7 @@ def prepare_day(
     plan, members = grouped_release_plan(obs, site, n_levels, particle_rates=rates,
                                          release_seconds=seconds)  # fmt: skip
     settings = run_settings(site, run_folder, day, threads, test, ukv, deep_convection,
-                            legacy_levels)  # fmt: skip
+                            legacy_levels, random_seed)  # fmt: skip
     qos = "debug" if test else "standard"
 
     # The met-only run: model surface pressure at each sounding.
@@ -563,6 +583,7 @@ def prepare_month(
     ukv=False,
     deep_convection="No",
     legacy_levels=False,
+    random_seed="Fixed",
 ):
     """Prepare every day of ``month`` ("YYYY-MM"), or only ``days`` (dates in the month).
 
@@ -579,6 +600,9 @@ def prepare_month(
         ukv: nest UKV met inside the global met (D32): month folder name ends in ``_UKV``, and
             a second restore job (``restore_met_ukv.sbatch``) restores the UKV met.
         deep_convection, legacy_levels: set-up comparison only (module docstring).
+        random_seed: NAME's ``Random Seed`` option: "Fixed" (default: repeatable), "Random" or
+            "Random (Parallel)" (a new sequence each run; for noise tests). Not a number: NAME
+            takes none.
 
     Returns:
         The summary table (DataFrame, as summary.csv).
@@ -603,7 +627,7 @@ def prepare_month(
             raise ValueError(f"Days {list(days)} are not all in {month}")
         all_days = chosen
     rows = [prepare_day(product, site, day, month_folder, threads, test, ukv, deep_convection,
-                        legacy_levels) for day in all_days]  # fmt: skip
+                        legacy_levels, random_seed) for day in all_days]  # fmt: skip
     summary = pd.DataFrame(rows)
     summary.to_csv(month_folder / "summary.csv", index=False)
     prepared = summary[summary["status"] == "prepared"]
@@ -670,8 +694,11 @@ if __name__ == "__main__":
         days = [a.removeprefix("--days=") for a in sys.argv[1:] if a.startswith("--days=")]
         convection = [a.removeprefix("--deep-convection=") for a in sys.argv[1:]
                       if a.startswith("--deep-convection=")]  # fmt: skip
+        seed = [a.removeprefix("--random-seed=") for a in sys.argv[1:]
+                if a.startswith("--random-seed=")]  # fmt: skip
         prepare_month(*args[:4], test="--test" in sys.argv[1:],
                       days=days[0].split(",") if days else None,
                       ukv="--ukv" in sys.argv[1:],
                       deep_convection=convection[0] if convection else "No",
-                      legacy_levels="--legacy-levels" in sys.argv[1:])  # fmt: skip
+                      legacy_levels="--legacy-levels" in sys.argv[1:],
+                      random_seed=seed[0] if seed else "Fixed")  # fmt: skip

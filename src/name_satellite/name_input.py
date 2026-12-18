@@ -93,6 +93,9 @@ class DispersionDomain:
 
 
 DEEP_CONVECTION_CHOICES = ("No", "Old", "New")
+# NAME takes no numeric seed: "Fixed" repeats the same random numbers every run, the others give
+# a new sequence each run (not reproducible). "Random (Parallel)" is the legacy setting (X19).
+RANDOM_SEED_CHOICES = ("Fixed", "Random", "Random (Parallel)")
 
 
 @dataclass(frozen=True)
@@ -355,6 +358,10 @@ def species_block(names=("INERT-TRACER",)):
 
 
 def dispersion_options_block(settings):
+    if settings.random_seed not in RANDOM_SEED_CHOICES:
+        raise ValueError(
+            f"Random seed must be one of {RANDOM_SEED_CHOICES}, not {settings.random_seed!r}"
+        )
     if settings.deep_convection not in DEEP_CONVECTION_CHOICES:
         raise ValueError(
             f"Deep convection must be one of {DEEP_CONVECTION_CHOICES}, "
