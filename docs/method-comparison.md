@@ -14,7 +14,7 @@ Prepared together by `dev/scripts/method_comparison/prepare_runs.py`.
 
 | Run | Set-up | Changed from the run above |
 |---|---|---|
-| A_legacy_setup | 17 levels, only level 0 moved to the model surface (X9), 19 km top (X10), legacy particle rates; deep convection off; minimum boundary layer 40 m; 30 days; SOUTHAMERICA domain | (start) |
+| A_legacy_setup | 17 levels, level 0 replaced by the model surface pressure before the layer edges are built, so the bottom two layers change (X9), 19 km top (X10), legacy particle rates; deep convection off; minimum boundary layer 40 m; 30 days; SOUTHAMERICA domain | (start) |
 | B_improved | 16 levels scaled to the model surface (D19), 20 km top (D21), D22 rates | release levels and domain top |
 | C_convection | B with deep convection New | convection only |
 | D_future_30d | future method: no side boundaries, end positions, nested grids, deep convection New, near-source turbulence 1 h, minimum boundary layer 100 m; 30 days | where the background is sampled (end positions vs faces), boundary-layer minimum and near-source turbulence |

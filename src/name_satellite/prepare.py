@@ -52,8 +52,9 @@ set-up quickly (lesson of X20); ``processing`` refuses such runs. ``--days=2013-
 prepare only these days of the month. Two options exist only to compare set-ups (the method
 comparison, ``dev/scripts/method_comparison/``), never for production runs:
 ``--deep-convection=New`` (or Old) switches on NAME's deep convection (default No, as legacy);
-``--legacy-levels`` releases the legacy way: 17 levels, only level 0 moved to the model surface
-pressure (X9), a 19 km domain top (X10) and the legacy particle rates (all from ``LEGACY``).
+``--legacy-levels`` releases the legacy way: 17 levels, level 0 replaced by the model surface
+pressure before the layer edges are built, so the bottom two layers change (X9), a 19 km domain
+top (X10) and the legacy particle rates (all from ``LEGACY``).
 Both are recorded in ``day.json``. ``main-input`` is what each day's main job runs; it can be run
 by hand once the surface-pressure run has finished (it overwrites the files it writes). Then submit
 with ``bash submit.sh`` in the month folder.
@@ -200,8 +201,9 @@ THREADS = 4  # about 80% efficient (benchmark, dev/notes/name-behaviour.md)
 
 # ``--legacy-levels`` (for comparing methods only) takes the legacy release set-up from
 # ``LEGACY`` (legacy/settings.py): 17 levels (X10), the last wholly above the 19 km legacy domain
-# top, with only level 0 replaced by the model surface pressure (X9, as legacy
-# ``use_name_pressure``) and the legacy particle rates (30/s up to level 12, 3/s above; X25).
+# top, with level 0 replaced by the model surface pressure before the layer edges (midpoints)
+# are built, so the bottom two layers change (X9, as legacy ``use_name_pressure``), and the
+# legacy particle rates (30/s up to level 12, 3/s above; X25).
 # Improved runs use D19, D21 and D22.
 
 
@@ -522,8 +524,10 @@ def write_main_input(run_folder):
     options = comparison_options(info)
     n_levels, rates = levels_and_rates(info["product"], options["legacy_levels"])
     if options["legacy_levels"]:
-        # Legacy (X9): only level 0 moves to the model surface; the other levels stay where the
-        # retrieval put them. No D21 check: level 17 lies above the 19 km top on purpose (X10).
+        # Legacy (X9): level 0 is replaced by the model surface pressure and the other levels stay
+        # where the retrieval put them; the layer edges are midpoints between levels, so the bottom
+        # two layers change and those above do not. No D21 check: level 17 lies above the 19 km
+        # top on purpose (X10).
         scaled = levels.astype(float).copy()
         scaled[:, 0] = surface["model_hpa"].to_numpy()
     else:

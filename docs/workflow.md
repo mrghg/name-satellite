@@ -44,8 +44,9 @@ travel to 1 hour on the debug queue.
 
 Two options exist only to compare set-ups (`docs/method-comparison.md`), never for production:
 `--deep-convection=New` switches on NAME's deep convection (default No, as legacy), and
-`--legacy-levels` releases the legacy way, from `LEGACY` (17 levels, only level 0 moved to the model surface
-(X9), a 19 km domain top (X10), the legacy particle rates; no D21 check). Both are recorded in
+`--legacy-levels` releases the legacy way, from `LEGACY` (17 levels, level 0 replaced by the model
+surface pressure before the layer edges are built, so the bottom two layers change (X9), a 19 km
+domain top (X10), the legacy particle rates; no D21 check). Both are recorded in
 `day.json`, and processing follows them (`release_levels` and `deep_convection` attributes; the
 file's `deviations_applied`/`decisions_applied` drop X9, X10, X25, D19, D21, D22 for legacy levels).
 
