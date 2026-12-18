@@ -222,7 +222,9 @@ change in one way (D33): each release emits one NAME species per sounding and ga
 sounding's weight, so NAME writes each column footprint directly (one field request per species;
 `species.csv` names them). Step 6 runs once per gas (`processing.process_day(...,
 kernel_variable=...)`), and `legacy_layout` writes the results in the legacy layout the inversion
-reads today: one footprint file per species and month (`EM27-WEY-XCH4-column_EUROPE_202505.nc`) and
+reads today: one footprint file per species and month (`EM27-WEY-XCH4-column_EUROPE_202505.nc`; side
+histograms scaled to the column weight, with the scale factor and the top and inside fractions
+recorded, D34) and
 daily observation files (with the data provider and the sampling period, 3600 s, as global attributes):
 
     uv run python -m name_satellite.prepare "EM27 PROFFAST v2.4" EM27-WEY 2025-05 WORK [--ukv]

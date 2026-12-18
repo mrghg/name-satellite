@@ -13,8 +13,17 @@ pipeline's (D13, D19-D24); only the layout is legacy. Differences from legacy fi
 * footprints are stored without the legacy rounding (``rounding="none"``, X7 adopted);
 * ``temperature`` is in kelvin as labelled (legacy wrote °C, X17);
 * the release-point met is that of the sounding's release group (one per sounding here);
-* particles leaving through the top, or still inside at the maximum travel time, are not in
-  the legacy layout (it has the four side faces only), as in legacy files;
+* boundary weight (D34): the legacy layout has the four side faces only. Our processing also
+  counts particles leaving through the top and those still inside at the maximum travel time
+  (D13), so the sides alone add up to less than the column weight W. As in legacy files (X6),
+  the side histograms are scaled up so they add up to W (every particle's air is then taken
+  from the side faces). The scale factor and the top and inside fractions are stored
+  (``boundary_scale_factor``, ``particle_fraction_top``, ``particle_fraction_inside``,
+  ``column_weight``): dividing ``particle_locations_*`` by ``boundary_scale_factor`` gives back
+  the unscaled side fractions;
+* extra variables, beyond the legacy layout: those above and ``mean_age_particles_{n,e,s,w}``
+  (hours; the mean age of each curtain cell's particles when they left, 0 where there are none);
+  ``height`` has units (m above ground);
 * one footprint file per species, because each species' averaging kernel weights the levels
   differently: ``<SITE>-<GAS>-column_<DOMAIN>_<YYYYMM>.nc``, e.g.
   ``EM27-WEY-XCH4-column_EUROPE_202505.nc``.
@@ -49,9 +58,11 @@ def legacy_footprints(ds):
     """One day's ``processing.process_day`` output in the legacy footprint layout.
 
     Returns an xarray.Dataset with dims (time, lat, lon, height): ``fp``,
-    ``particle_locations_n/e/s/w``, ``temperature`` (K), ``pressure`` (hPa), ``wind_speed``,
-    ``wind_direction``, ``PBLH``, ``release_lon``, ``release_lat``; attribute ``max_level``.
-    Soundings are keyed by time.
+    ``particle_locations_n/e/s/w`` (scaled to the column weight, D34; see ``boundary_shares``),
+    ``mean_age_particles_n/e/s/w`` (hours), ``boundary_scale_factor``, ``particle_fraction_top``,
+    ``particle_fraction_inside``, ``column_weight``, ``temperature`` (K), ``pressure`` (hPa),
+    ``wind_speed``, ``wind_direction``, ``PBLH``, ``release_lon``, ``release_lat``; attribute
+    ``max_level``. Soundings are keyed by time.
 
     Raises:
         ValueError if two soundings share a time (the legacy layout is keyed by time).
@@ -64,11 +75,15 @@ def legacy_footprints(ds):
         raise ValueError("Two soundings share a time: the legacy layout is keyed by time")
     footprint = ("time", "lat", "lon")
     data = {"fp": (footprint, ds["srr"].values)}
+    shares = boundary_shares(ds)
+    scale = shares["boundary_scale_factor"]
     for face, dim in FACE_DIMS.items():
-        data[f"particle_locations_{face}"] = (
-            ("time", dim, "height"),
-            ds[f"particle_locations_{face}"].transpose("footprint", ..., "height").values,
-        )
+        sides = ds[f"particle_locations_{face}"].transpose("footprint", ..., "height").values
+        ages = ds[f"mean_age_particles_{face}"].transpose("footprint", ..., "height").values
+        data[f"particle_locations_{face}"] = (("time", dim, "height"), sides * scale[:, None, None])
+        data[f"mean_age_particles_{face}"] = (("time", dim, "height"), ages)
+    for name, values in shares.items():
+        data[name] = ("time", values)
     data.update({
         "temperature": ("time", ds["air_temperature"].values),
         "pressure": ("time", ds["air_pressure"].values),
@@ -84,6 +99,73 @@ def legacy_footprints(ds):
                 "lon": ds["longitude"].values, "height": ds["height"].values},
         attrs={"max_level": int(ds.attrs["max_level"])},
     )  # fmt: skip
+
+
+def boundary_shares(ds):
+    """Per sounding: the column weight, where its particles went, and the side-face scale factor.
+
+    ds: one day's ``processing.process_day`` output (footprints in sounding order). All shares are
+    column-weighted fractions, as ``particle_locations_*`` (each level's fates times its pressure
+    weight x averaging kernel), so the four sides, the top and the inside add up to the column
+    weight W = sum of ``column_weight`` over the modelled levels (processing checks this).
+
+    Returns {name: array over soundings}: ``column_weight`` (W), ``particle_fraction_top``,
+    ``particle_fraction_inside``, and ``boundary_scale_factor`` = W / (sum of the four sides), the
+    factor that scales the side histograms up to W (D34; legacy did the same, X6).
+
+    Raises:
+        ValueError if a sounding has no particles on the sides, or the shares do not add up to W.
+    """
+    weight = ds["column_weight"].sum("release_level").values
+    sides = sum(
+        ds[f"particle_locations_{face}"].sum([d for d in ds[f"particle_locations_{face}"].dims
+                                              if d != "footprint"]).values
+        for face in FACE_DIMS
+    )  # fmt: skip
+    top = ds["particle_locations_top"].sum(["latitude", "longitude"]).values
+    inside = ds["particle_fraction_inside"].values
+    if not np.allclose(sides + top + inside, weight, rtol=1e-10, atol=0):
+        raise ValueError("Boundary shares do not add up to the column weight")
+    if (sides <= 0).any():
+        raise ValueError("A sounding has no particles leaving through the side faces")
+    return {
+        "column_weight": weight,
+        "particle_fraction_top": top,
+        "particle_fraction_inside": inside,
+        "boundary_scale_factor": weight / sides,
+    }
+
+
+# Variables written after the legacy layout (D34): name -> (dims in the file, units, long_name).
+EXTRA_VARIABLES = {
+    **{
+        f"mean_age_particles_{face}": (
+            ("height", dim, "time"), "hours",
+            f"Mean age of particles leaving domain ({face.upper()} side); 0 where none",
+        )
+        for face, dim in FACE_DIMS.items()
+    },
+    "column_weight": (("time",), "1",
+                      "Column weight W: sum over modelled levels of pressure weight x "
+                      "averaging kernel"),
+    "particle_fraction_top": (("time",), "1",
+                              "Column-weighted fraction of particles leaving through the "
+                              "domain top"),
+    "particle_fraction_inside": (("time",), "1",
+                                 "Column-weighted fraction of particles still inside the domain "
+                                 "at the maximum travel time"),
+    "boundary_scale_factor": (("time",), "1",
+                              "Factor applied to particle_locations_*: W / (sum of the four "
+                              "sides before scaling)"),
+}  # fmt: skip
+
+BOUNDARY_SCALING_NOTE = (
+    "particle_locations_n/e/s/w are scaled so that the four sides add up to the column weight "
+    "(column_weight): particles leaving through the top (particle_fraction_top) or still inside "
+    "at the maximum travel time (particle_fraction_inside) are given the mean of the side faces, "
+    "as legacy files did. Divide particle_locations_* by boundary_scale_factor for the unscaled "
+    "fractions leaving through each side."
+)
 
 
 def legacy_obs(obs, species):
@@ -191,9 +273,31 @@ def write_month(month_folder, out_folder, species=tuple(SPECIES)):
             write_legacy_fp_file(month, path, release_duration_hours=release_hours,
                                  rounding="none")  # fmt: skip
             _add_attributes(path, month.attrs)
+            _add_extra_variables(path, month)
             written.append(path)
             print(path, month.sizes["time"], "soundings")
     return written
+
+
+def _add_extra_variables(path, month):
+    """Add the variables beyond the legacy layout (``EXTRA_VARIABLES``, D34), height units and
+    the boundary-scaling note, to a footprint file written by ``write_legacy_fp_file``."""
+    import netCDF4
+
+    with netCDF4.Dataset(path, "a") as nc:
+        for name, (dims, units, long_name) in EXTRA_VARIABLES.items():
+            variable = nc.createVariable(name, "f", dims, zlib=True)
+            variable[:] = month[name].transpose(*dims).values
+            variable.units = units
+            variable.long_name = long_name
+        for face in FACE_DIMS:
+            nc.variables[f"particle_locations_{face}"].comment = (
+                "scaled to the column weight; divide by boundary_scale_factor for the unscaled "
+                "fraction"
+            )
+        nc.variables["height"].units = "m"
+        nc.variables["height"].long_name = "height above ground (middle of 1 km bins)"
+        nc.setncattr("boundary_scaling", BOUNDARY_SCALING_NOTE)
 
 
 def _add_attributes(path, attrs):
