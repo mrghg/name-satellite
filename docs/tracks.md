@@ -35,7 +35,7 @@ decisions ([decisions.md](decisions.md)).
 | Shared releases | one release set per bin | soundings in the same grid cell and minute share releases; each keeps its own column footprint | as improved, in 0.1° cells of the global grid | D20, D26 | `release_groups.py` |
 | NAME | 7.2, `Random (Parallel)` seed | 8.7.1 with a patch that labels fate records, `Fixed` seed | as improved | D3, X19, X20 | `met.PATCHED_NAME_DIR`, `name_input.RunSettings.random_seed` |
 | UM met version | stops at Mk10; runs shortened by hand near changeovers | chosen from archive coverage; the newer version used throughout near a changeover | as improved | X1, X2, D25 | `met.met_version_for_period` |
-| Release levels | 17 retrieval levels; only the lowest moved to NAME's surface pressure | 16 levels, all scaled to the model surface pressure | as improved; soundings with implausible model surface pressure are dropped | X9, X10, D16, D19, D21, D27 | `releases.MODELLED_LEVELS`, `releases.scale_to_model_surface`; legacy `LEGACY.n_levels` |
+| Release levels | 17 retrieval levels; the retrieval surface pressure replaced by NAME's before the layer edges (midpoints) are built, so the bottom two layers change and those above do not | 16 levels, all scaled to the model surface pressure | as improved; soundings with implausible model surface pressure are dropped | X9, X10, D16, D19, D21, D27 | `releases.MODELLED_LEVELS`, `releases.scale_to_model_surface`; legacy `LEGACY.n_levels` |
 | Particle rates | 30/s for levels 1–12, 3/s above | 30/s levels 1–13, 10/s level 14, 3/s levels 15–16 | as improved | X25, D22 | `releases.PARTICLE_RATES`; legacy `LEGACY.particle_rates()` |
 | Release length | 60 s | 60 s (EM27: the whole hour) | 60 s | D31 | `releases.RELEASE_SECONDS` |
 | Domain | per site (SOUTHAMERICA for GOSAT Brazil), top 19 km agl | per site, top 20 km agl | no side boundaries; top 20 km agl | X10, D21 | `domains.py`; legacy `LEGACY.dispersion_domain()` |
@@ -72,7 +72,8 @@ set-ups, changing one group of these settings at a time from legacy to future.
    `dev/scripts/legacy_validation/prepare_stage1.py`, `prepare_stage2.py` and their `process_*`
    partners.
 
-**Included:** 17 levels with only the lowest moved to the legacy NAME surface pressure; the legacy
+**Included:** 17 levels with the retrieval surface pressure replaced by the legacy NAME surface
+pressure before the layer edges are built (so the bottom two layers change); the legacy
 particle rates; the 19 km top; the 721 h integration window; the boundary-histogram rules
 including the edge and corner quirks and the copy rule (2019 and 2025 variants); the legacy
 column rule; the lossy rounding; temperatures in °C labelled K; the legacy binning of soundings.
