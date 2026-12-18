@@ -100,6 +100,17 @@ SPECIES = {
            "prior_to_table": 1.0, "units": "1e-9"},
 }  # fmt: skip
 
+# Who provides the data, written into our observation files as ACDD-style global attributes
+# (creator_name, creator_email, institution) so that tools reading them can credit the data:
+# the GEMINI-UK network manager, from the GEMINI-UK workspace's README.info.csv
+# (/gws/ssde/j25b/geminiuk), and the institution from the PROFFAST files.
+DATA_CREATOR = {
+    "creator_name": "Neil Humpage",
+    "creator_email": "nh58@le.ac.uk",
+    "institution": "NCEO, University of Leicester",
+}
+SOUNDING_SECONDS = 3600  # each hourly sounding averages one clock hour of measurements
+
 FILE_PATTERN = re.compile(r"gemini_uk_SN(\d+)_([a-z]+)_(\d{6})\.nc$")
 
 

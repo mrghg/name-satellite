@@ -114,6 +114,9 @@ def test_observation_files_carry_every_species(em27_root, tmp_path):
     assert legacy["xco"].dims == ("time",)
     assert "xch4" not in legacy
     assert legacy["time"].values[0] == np.datetime64("2025-05-12T10:00:00")
+    assert legacy.attrs["creator_name"] == em27.DATA_CREATOR["creator_name"]
+    assert legacy.attrs["creator_email"] == em27.DATA_CREATOR["creator_email"]
+    assert legacy.attrs["sampling_period"] == "3600"
     name = footprint_file_name("EM27-WEY", "ch4", "EUROPE", "2025-05")
     assert name == "EM27-WEY-XCH4-column_EUROPE_202505.nc"
 

@@ -25,7 +25,8 @@ Command line::
 
 MONTH_FOLDER is ``prepare``'s month folder; every day folder in it is processed (``processing``).
 OUT_FOLDER gets ``footprints/`` (one file per species) and ``obs/<SITE>/`` (one file per day and
-species, ``em27-sun_em27_<YYYYMMDD>_<gas>-column.nc``). Files must not exist yet.
+species, ``em27-sun_em27_<YYYYMMDD>_<gas>-column.nc``, with the data provider and the
+sampling period as global attributes: see ``legacy_obs``). Files must not exist yet.
 """
 
 import json
@@ -36,7 +37,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from name_satellite.em27 import SPECIES, table_names
+from name_satellite.em27 import DATA_CREATOR, SOUNDING_SECONDS, SPECIES, table_names
 from name_satellite.legacy.legacy_pipeline import write_legacy_fp_file
 from name_satellite.processing import process_day
 from name_satellite.releases import RELEASE_SECONDS
@@ -90,7 +91,10 @@ def legacy_obs(obs, species):
     for one species: keyed by time, with ``x<gas>``, ``x<gas>_uncertainty``,
     ``x<gas>_averaging_kernel``, ``<gas>_profile_apriori``, ``pressure_levels``,
     ``pressure_weights``, ``lat``, ``lon``, ``exposure_id``, ``n_measurements`` and
-    ``measurement_offset_s`` (mean measurement time after the start of the hour, s).
+    ``measurement_offset_s`` (mean measurement time after the start of the hour, s). Global
+    attributes: those of the observation file, plus ``species``, the data provider
+    (``creator_name``, ``creator_email``, ``institution``; ``em27.DATA_CREATOR``) and
+    ``sampling_period`` (``"3600"``: seconds averaged into each time).
 
     Raises:
         ValueError if two soundings share a time.
@@ -104,6 +108,10 @@ def legacy_obs(obs, species):
         raise ValueError("Two soundings share a time: the legacy layout is keyed by time")
     out.attrs = dict(obs.attrs)
     out.attrs["species"] = species
+    # Who provides the data, and the period each time stands for (s): a reader cannot infer it
+    # from the times, which have gaps (only hours with good measurements).
+    out.attrs.update(DATA_CREATOR)
+    out.attrs["sampling_period"] = str(SOUNDING_SECONDS)
     return out
 
 
