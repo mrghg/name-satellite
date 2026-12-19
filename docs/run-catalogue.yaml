@@ -228,6 +228,7 @@ campaigns:
   - sza_investigation/network_survey
   - sza_investigation/tccon_harwell
   - legacy_layout
+  - superseded
   raw: 'in the campaign folder (one folder per day: NAME input, output, species.csv, column_weights.csv);
     copied from scratch em27_dense_202505_20261206 on 6 Dec 2026 (identical by diff -rq; the scratch copy
     was deleted on 7 Dec 2026)'
@@ -248,7 +249,12 @@ campaigns:
     with name_satellite.legacy_layout at commit 56f7a1d. 18 Dec 2026: global attributes creator_name,
     creator_email, institution (the data provider, em27.DATA_CREATOR) and sampling_period ("3600" s) added
     in place to every legacy_layout obs file, data unchanged (checked by hash), as legacy_layout writes
-    them from PR #11 (branch em27-obs-file-metadata, 5ad3add).'
+    them from PR #11 (branch em27-obs-file-metadata, 5ad3add). 18 Dec 2026: the six legacy_layout footprint
+    files were rewritten with name_satellite.legacy_layout at commit 061ba0a (branch em27-boundary-scaling,
+    D34): particle_locations_n/e/s/w scaled so the four sides add up to the column weight, with boundary_scale_factor,
+    particle_fraction_top, particle_fraction_inside, column_weight and mean_age_particles_n/e/s/w added;
+    all other variables identical to the 7 Dec files, which were moved to superseded/footprints_unscaled_2026-12-07/
+    (divide the new side histograms by boundary_scale_factor to get them back, to 2e-7).'
   finished: '2026-12-06'
 - id: GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_testday-2026-11-12
   project: name-satellite

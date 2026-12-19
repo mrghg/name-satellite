@@ -174,7 +174,7 @@ once). Add `--species=ch4` for one gas. The output folder must not hold the file
 
 | File | What it is |
 |---|---|
-| `footprints/EM27-WEY-XCH4-column_EUROPE_202505.nc` (and `-XCO2-`, `-XCO-`) | the month's column footprints in the legacy layout (3 MB each here): `fp` (lat, lon, time), the release-point met and `particle_locations_n/e/s/w` (height, lon or lat, time); one time per sounding |
+| `footprints/EM27-WEY-XCH4-column_EUROPE_202505.nc` (and `-XCO2-`, `-XCO-`) | the month's column footprints in the legacy layout (3 MB each here): `fp` (lat, lon, time), the release-point met and `particle_locations_n/e/s/w` (height, lon or lat, time), scaled so the four sides add up to the column weight (D34); also `mean_age_particles_n/e/s/w`, and per sounding `column_weight`, `particle_fraction_top`, `particle_fraction_inside` and `boundary_scale_factor` (divide by it for the unscaled side fractions); one time per sounding |
 | `obs/EM27-WEY/em27-sun_em27_20250512_ch4-column.nc` (and `_co2-`, `_co-`) | the day's observations in the legacy layout: `xch4`, its uncertainty, levels, weights, kernel and prior per sounding (time); global attributes name the data provider (`creator_name`, `creator_email`, `institution`) and the period each time averages (`sampling_period`, 3600 s), as the times have gaps |
 
 ```python

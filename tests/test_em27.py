@@ -211,3 +211,84 @@ def test_em27_soundings_release_over_their_clock_hour(em27_root, tmp_path):
     # 1,800 particles per level, as a 60-s GOSAT release at 30/s.
     assert first["particles_per_second"] * RELEASE_SECONDS[em27.PRODUCT] == pytest.approx(1800)
     assert list(instrument_of(obs["sounding_id"].values)) == ["SN196", "SN196"]
+
+
+def _processed_day(rng):
+    """A small synthetic ``process_day`` output: 2 soundings, 3x4 grid, 2 heights, 2 levels.
+
+    Each sounding's sides, top and inside add up to its column weight W, as processing ensures.
+    """
+    import xarray as xr
+
+    n_fp, ny, nx, nh = 2, 3, 4, 2
+    weights = np.array([[0.5, 0.4], [0.6, 0.3]])  # W = 0.9 for both
+    sides = {f: rng.random((n_fp, nh, nx if f in "ns" else ny)) for f in "nesw"}
+    top = rng.random((n_fp, ny, nx))
+    total = sum(v.sum(axis=(1, 2)) for v in sides.values()) + top.sum(axis=(1, 2))
+    inside = np.array([0.1, 0.4]) * total  # then scale everything to W
+    factor = weights.sum(axis=1) / (total + inside)
+    sides = {f: v * factor[:, None, None] for f, v in sides.items()}
+    top, inside = top * factor[:, None, None], inside * factor
+    sounding = np.array(["WEY-SN196-2025051210", "WEY-SN196-2025051211"])
+    return xr.Dataset(
+        {
+            "srr": (("footprint", "latitude", "longitude"), rng.random((n_fp, ny, nx))),
+            **{f"particle_locations_{f}": (("footprint", "height", "longitude" if f in "ns"
+                                            else "latitude"), v) for f, v in sides.items()},
+            **{f"mean_age_particles_{f}": (("footprint", "height", "longitude" if f in "ns"
+                                            else "latitude"), 100 * rng.random(v.shape))
+               for f, v in sides.items()},
+            "particle_locations_top": (("footprint", "latitude", "longitude"), top),
+            "particle_fraction_inside": ("footprint", inside),
+            "footprint_sounding_id": ("footprint", sounding),
+            "time": ("sounding_id", pd.to_datetime(["2025-05-12T10", "2025-05-12T11"])),
+            "column_weight": (("sounding_id", "release_level"), weights),
+            **{name: ("sounding_id", np.ones(n_fp)) for name in (
+                "air_temperature", "air_pressure", "wind_speed", "wind_from_direction",
+                "atmosphere_boundary_layer_thickness", "release_lat", "release_lon")},
+        },
+        coords={"sounding_id": sounding, "footprint": np.arange(n_fp),
+                "latitude": np.arange(ny) + 50.0, "longitude": np.arange(nx) + 0.0,
+                "height": [500.0, 1500.0], "release_level": [1, 2]},
+        attrs={"max_level": 2},
+    )  # fmt: skip
+
+
+def test_legacy_footprints_scale_the_sides_to_the_column_weight_and_record_it():
+    from name_satellite.legacy_layout import legacy_footprints
+
+    day = _processed_day(np.random.default_rng(1))
+    out = legacy_footprints(day)
+    weight = day["column_weight"].sum("release_level").values
+    faces = {"n": "lon", "e": "lat", "s": "lon", "w": "lat"}
+    scaled_sides = sum(out[f"particle_locations_{f}"].sum(["height", dim]).values
+                       for f, dim in faces.items())  # fmt: skip
+    np.testing.assert_allclose(scaled_sides, weight, rtol=1e-12)
+    np.testing.assert_allclose(out["column_weight"].values, weight)
+    np.testing.assert_allclose(out["particle_fraction_inside"].values,
+                               day["particle_fraction_inside"].values)  # fmt: skip
+    top = day["particle_locations_top"].sum(["latitude", "longitude"]).values
+    np.testing.assert_allclose(out["particle_fraction_top"].values, top)
+    # Undoing the scaling gives back the unscaled side fractions exactly.
+    for f in "nesw":
+        unscaled = out[f"particle_locations_{f}"] / out["boundary_scale_factor"]
+        expected = day[f"particle_locations_{f}"].transpose("footprint", ..., "height").values
+        np.testing.assert_allclose(unscaled.values, expected, rtol=1e-12)
+        np.testing.assert_array_equal(
+            out[f"mean_age_particles_{f}"].values,
+            day[f"mean_age_particles_{f}"].transpose("footprint", ..., "height").values,
+        )
+    # Sides + top + inside = W, so the factor is W / (W - top - inside).
+    expected_factor = weight / (
+        weight - out["particle_fraction_top"] - out["particle_fraction_inside"]
+    )
+    np.testing.assert_allclose(out["boundary_scale_factor"].values, expected_factor, rtol=1e-12)
+
+
+def test_boundary_shares_refuse_shares_that_do_not_add_up():
+    from name_satellite.legacy_layout import boundary_shares
+
+    day = _processed_day(np.random.default_rng(2))
+    day["particle_fraction_inside"] = day["particle_fraction_inside"] + 0.01
+    with pytest.raises(ValueError, match="do not add up"):
+        boundary_shares(day)
