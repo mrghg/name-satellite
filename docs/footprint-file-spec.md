@@ -242,6 +242,9 @@ check it matches its observation file:
    `time` for selecting fluxes by month.
 4. Boundary conditions (~1208): the curtains go on the file's `height` bins (m above ground, as for
    the site files); decide how `particle_locations_top` and `particle_fraction_inside` enter (D13).
+   Until then, the EM27 files in the legacy layout (`legacy_layout.py`) scale the four sides up to
+   the column weight, as the legacy satellite files did, and record `boundary_scale_factor`,
+   `particle_fraction_top` and `particle_fraction_inside` so the scaling can be undone (D34).
 5. Keep the `max_level` check between observation and footprint files.
 
 ## Open questions for the group

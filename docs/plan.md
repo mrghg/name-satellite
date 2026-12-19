@@ -225,12 +225,13 @@ import `future`, and the legacy tests keep passing.
   `EM27-WEY_20250512_ukv-species-test-2026-12-02`) was deleted on 7 Dec 2026 (record kept): the
   same day is in the dense-days campaign.
 - ☑ Releases over the whole clock hour (D31, amended 2 Dec 2026): written and tested.
-- ☐ Weybourne May 2025 again with hourly releases, UKV and column species.
-- ◐ UKV nested in global met (D32, `prepare --ukv`): written and tested (stock NAME, global
+- ☑ Weybourne May 2025 again with hourly releases, UKV and column species: done as the dense days
+  (below; 11 Weybourne and 7 Guernsey days).
+- ☑ UKV nested in global met (D32, `prepare --ukv`): written and tested (stock NAME, global
   partitions 2, 5, 6, 9). First attempt (12 May 2025) stopped at NAME's limit of 20 met
-  definitions, which led to D32. Next: one Weybourne day global vs UKV (cost, surface pressure,
-  footprints), then rerun the month.
-- ◐ Column species (D33): one species per sounding and gas, written and tested; 12 May 2025 at
+  definitions, which led to D32. Compared with global met on 12 May 2025 (next item) and used for
+  the dense days; with Mk12 global met from the network pilot (below).
+- ☑ Column species (D33): one species per sounding and gas, written, tested and used for every EM27 run since; 12 May 2025 at
   Weybourne matches the per-release runs to text precision with global and UKV met; particle
   loop 14% (global) and 52% (UKV) shorter; met reading dominates EM27 runs.
 - ◐ UKV (D32) on 12 May 2025 (per-release global and UKV runs: campaign
@@ -238,7 +239,26 @@ import `future`, and the legacy tests keep passing.
   the global run's cost on the same node. Totals within -6 to +14% of global met, near-site
   footprints 0.6-1.3x. Open: UKV boundary layer 46-109 m at Weybourne (global 154-269 m) and
   model ground ~30 m below the instrument (global 6-7 m): check UKV land/sea mask and orography.
-- ☐ The other nine sites and months; Mk12 (2026) once its memory is measured (see above).
+- ☑ Legacy-layout files read by other inversion toolkits (18 Dec 2026): the observation files carry
+  the data provider and `sampling_period` (3600 s) as global attributes; the footprint files scale
+  the four sides to the column weight and record the scale factor, the top and inside fractions and
+  the mean ages (D34). The dense-days files on the GWS were updated in place (old footprints kept
+  in the campaign's `superseded/`).
+- ◐ All EM27 days on the GEMINI GWS (`/gws/ssde/j25b/geminiuk/netcdf_data_v4`: byte-identical to
+  `em27.EM27_ROOT` on 18 Dec 2026): 926 files, 10 sites, Sep 2024 - Nov 2026; 868 days with a good
+  hour, 4,564 hourly soundings. No TCCON data there (source to decide).
+  - ☑ Re-preparing WEY 12 May 2025 with today's code gives NAME inputs identical to the dense days,
+    so those 18 days are not rerun.
+  - ◐ Pilot (campaign `EM27-network-pilot-2026-12-18`, five days: UKV in Mk12, just after the
+    Mk11/Mk12 changeover, two instruments at Leicester, Belfast, a one-sounding day): four ran
+    cleanly (5.5-9.7 h on 4 threads; peak memory 19.5-19.8 GB with Mk11 and Mk12; particle loop
+    15-48 min, the rest met reading, ~330 GB read per run, so cost hardly depends on the number of
+    soundings). UCL 30 Jan 2026 stopped on a truncated UKV archive file (D35); archive scan under way.
+  - ☐ Skip days whose back-run needs missing or damaged UKV met (D35), checked in `prepare`.
+  - ☐ Batch all sites and up to ~7 days into one run (met reading dominates, unlike the satellite
+    runs): estimated ~105 runs and ~3,300 core-hours instead of ~830 runs and ~17,000. Validate on a
+    May 2025 week against the dense-days runs first. Lower the UKV memory request (96 → 32 GB).
+  - ☐ The full run, in batches, then `legacy_layout` per site and month.
 - ◐ Modelled XCH4 on 12 May 2025 (2026-12-06, `dev/scripts/em27/model_xch4.py`): CAMS v25r1
   daily background (surface inversion, 2025, now in `fields/cams-ch4` on the ACRG GWS), each
   boundary bin taking the field on the day its particles left (time − mean age; mean exit age

@@ -67,6 +67,10 @@ instead shortened back-runs by hand near changeovers and stopped at Mk10.
 - `Update on Demand? = Yes` must be set in both the met module instance and the flow module
   instance; NAME then reads only the partitions it needs (A01 §1.6.2).
 - B03: with global met, lost-particle errors most likely mean missing met files.
+- **The archive itself can be incomplete or damaged.** UKV Mk4 lacks whole days (22 Sep, 7 Nov,
+  25 Nov 2026), and at least one file is truncated (24 Jan 2026 11:00 PT6 I), which NAME reports as
+  `ERROR: in reading met data for met module ...` (exit code 0). Before a large batch, check every
+  file a run needs: present, and its record-length markers chain cleanly to the end of the file.
 - Scratch deletes files 28 days after last access.
 
 ## Memory
