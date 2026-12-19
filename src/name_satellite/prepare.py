@@ -446,6 +446,8 @@ def prepare_day(
         sp_time, sp_memory, main_memory = "02:00:00", "32G", "96G"
     else:
         sp_time, sp_memory, main_memory = "00:30:00", "8G", "32G"
+    if test:
+        sp_time = "00:30:00"  # the debug queue allows at most 1 h
     write_job_script(folder / "job.sbatch", folder, folder / "input.txt", threads=1, qos=qos,
                      time=sp_time, memory=sp_memory,
                      job_name=f"{site.name}_{day:%Y%m%d}_ps")  # fmt: skip
@@ -456,7 +458,8 @@ def prepare_day(
         f"~/.local/bin/uv run --no-sync python -m name_satellite.prepare main-input {run_folder}"
         " || exit 1"
     )
-    qos, time = ("debug", "00:30:00") if test else ("high", "12:00:00")
+    # Up to 24 h: UKV runs took up to 9.7 h in the network pilot (slow nodes, dev/notes).
+    qos, time = ("debug", "00:30:00") if test else ("high", "24:00:00")
     write_job_script(run_folder / "job.sbatch", run_folder, run_folder / "input.txt",
                      threads=threads, qos=qos, time=time, memory=main_memory,
                      job_name=f"{site.name}_{day:%Y%m%d}", before_name=write_main,

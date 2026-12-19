@@ -100,6 +100,11 @@ Settings: no side boundaries, 20 km top, deep convection `New`, near-source sche
   A small grid per release group (e.g. 0.1° ±5°, 10,000 cells) costs almost nothing.
 - Particles themselves are cheap (~545,000 particles per 352 releases).
 
+## Hourly output over a 30-day back-run (19 Dec 2026, D36)
+- Adding an hourly time grid (732 output times, 12 extra requests) to an EM27 UKV run took it from
+  3 h 00 min to 6 h 41 min on the same node, with the same memory: writing many output times is
+  expensive, unlike adding requests on a single output time. 0.79 GB of text, 29 MB with zstd -10.
+
 ## Output size
 Fields files list only non-zero cells; see outputs.md for measured sizes. A day of the bounded
 30-day South America run: ~600 MB of text (fields plus particle-fate records).

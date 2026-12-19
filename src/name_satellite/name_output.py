@@ -133,7 +133,7 @@ def read_fields(path, label="source"):
     """Read a NAME III text fields file (time-integrated, Output Format "IA") into memory.
 
     NAME omits grid rows in which every field is zero; they are restored here as zeros, so the
-    result always covers the whole output grid.
+    result always covers the whole output grid (a file with no rows at all is all zeros).
 
     Args:
         path: fields file, plain text or ``.gz``.
@@ -167,7 +167,12 @@ def read_fields(path, label="source"):
     lon = float(info["X grid origin"]) + float(info["X grid resolution"]) * np.arange(nx)
     lat = float(info["Y grid origin"]) + float(info["Y grid resolution"]) * np.arange(ny)
 
-    table = pd.read_csv(path, skiprows=n_header_lines, header=None, skipinitialspace=True)
+    try:
+        table = pd.read_csv(path, skiprows=n_header_lines, header=None, skipinitialspace=True)
+    except pd.errors.EmptyDataError:
+        # NAME writes the header only when every field is zero everywhere (seen for hourly
+        # fields with no particles near the ground in that hour, D36).
+        table = pd.DataFrame(np.zeros((0, N_PRELIMINARY_COLUMNS + len(meta))))
     # Lines end with a trailing comma, which gives one extra empty column.
     n_columns = N_PRELIMINARY_COLUMNS + len(meta)
     if table.shape[1] == n_columns + 1 and table.iloc[:, -1].isna().all():
@@ -177,7 +182,7 @@ def read_fields(path, label="source"):
 
     ix = table.iloc[:, 0].to_numpy(dtype=int) - 1  # NAME indices are 1-based
     iy = table.iloc[:, 1].to_numpy(dtype=int) - 1
-    if ix.min() < 0 or ix.max() >= nx or iy.min() < 0 or iy.max() >= ny:
+    if len(table) and (ix.min() < 0 or ix.max() >= nx or iy.min() < 0 or iy.max() >= ny):
         raise ValueError(f"{path}: grid index out of range")
     if pd.Series(ix * ny + iy).duplicated().any():
         raise ValueError(f"{path}: a grid cell appears more than once")

@@ -96,7 +96,8 @@ Status key: ☐ not started, ◐ in progress, ☑ done.
   met within NAME's print precision (X21).
 - ☑ Fate output with met columns (`RunSettings.fate_met`): height in m agl plus pressure. Dropped
   for new runs on 2026-11-13: since D24 nothing uses the pressure.
-- ☐ Hourly (HiTRes) output mode (D1).
+- ☐ Hourly (HiTRes) output mode (D1). Not in the EM27 CH4 runs (D36): CO2 would get its own runs;
+  a tested starting point is on the branch `co2-hourly-output`.
 
 ## Phase 4: Running on LOTUS2 ◐
 - ☑ `prepare.py` (2026-11-10): a month of runs from current L2 data (download, select, observation

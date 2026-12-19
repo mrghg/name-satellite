@@ -222,6 +222,15 @@ branch `future-method`).
   the files only exist does not catch this; walking the file's record-length markers to the end
   of the file does (~0.1 s per file), as does comparing the record count with neighbouring hours.
 
+## Hourly output in a 30-day back-run (19 Dec 2026, D36)
+- An hourly time grid in a backwards run: NAME steps the output times back from the grid's start
+  time, so a grid meant to cover the window has to start at the window's last hour (one starting
+  at the window start gave hours before it, where there are no particles).
+- An output time with nothing in it gets a fields file with the header only (no data rows).
+- Cost (Weybourne 12 May 2025, 12 CO2 species, UKV, two runs on one node): 732 hourly files took
+  the run from 3 h 00 min to 6 h 41 min with the same memory; 0.79 GB of text, 29 MB with zstd -10.
+  The particles are unchanged: the same fate records, in a different order.
+
 ## Runs that look successful but are not
 NAME can exit 0 while writing errors to `<input>Error.txt` (e.g. particles lost when two jobs restored
 met into the same folder at once). Judge a run by its error file; our job scripts fail if it is not
