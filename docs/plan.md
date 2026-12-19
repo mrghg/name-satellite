@@ -335,6 +335,11 @@ import `future`, and the legacy tests keep passing.
   10-20 km toward a low sun.
 - ☐ The D23 (sounding-keyed) layout for EM27, when the inversion reads it.
 
+## Next: surface in situ footprints (planned, after the EM27 work)
+- ☐ Add footprint generation for surface in situ sites (point releases at inlet heights) to this
+  repository, beyond the original satellite scope (Matt, 19 Dec 2026). Scope, file layout and
+  how much is shared with the column code to be decided when it starts.
+
 ## Run catalogue (D30)
 - ☑ `campaign.yaml` per campaign folder, generated index (`docs/run-catalogue.yaml`, `docs/runs.md`),
   GLIDE and future-method campaigns back-filled (code versions before 1 Dec 2026 approximate).

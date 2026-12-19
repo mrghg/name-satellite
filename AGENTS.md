@@ -3,7 +3,10 @@
 Handoff notes for coding agents. Humans: start with README.md.
 
 ## Purpose
-Rebuild the ACRG NAME satellite-footprint pipeline (run + process) cleanly on JASMIN.
+Rebuild the ACRG NAME satellite-footprint pipeline (run + process) cleanly on JASMIN. The scope has
+grown to ground-based columns (EM27/SUN, D31), and surface in situ footprints are planned next, once
+the EM27 work is complete. The outputs are read by the ACRG inversion code and by downstream tools
+such as OpenGHG; tool-specific code for those belongs in their own repositories, not here.
 Accuracy is paramount: **reproduce legacy behaviour first, then change it only deliberately.**
 
 ## Read before changing anything
