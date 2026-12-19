@@ -85,8 +85,14 @@ Settings: no side boundaries, 20 km top, deep convection `New`, near-source sche
   32,430 s against 8,732 s. host1162 was also the slowest node in the Nov 2026 profiling. Compare
   run times only within one node, or over several runs.
 
+- UKV nested in global met, EM27 30-day back-runs (Dec 2026, five days, Mk11 and Mk12): about
+  330 GB read per run, particle loop 15-48 min of 3-10 h. Cost hardly depends on the number of
+  releases, so batching several sites and days into one run pays (unlike global-met runs, where
+  the particles dominated).
+
 ## Memory
 - Bounded domain: 3.8 GB (1 h travel) to 5.0–5.4 GB (30 days).
+- UKV nested in global met (EUROPE domain): 19.5–19.8 GB peak, Mk11 and Mk12 alike.
 - **No side boundaries adds a fixed ~5.6 GB** (9.4 GB), present from the start and not growing as
   particles spread over the globe (9.44 GB after 720 h).
 - **Each output grid costs ~20 bytes per cell per field request**: one 0.1° grid over South

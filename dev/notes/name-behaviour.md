@@ -208,6 +208,20 @@ branch `future-method`).
   32,430 s against 8,732 s. host1162 was also the slowest node in the Nov 2026 profiling. Compare
   run times only within one node, or over several runs.
 
+## UKV runs at scale: memory, met reading and archive problems (18-19 Dec 2026)
+- Five EM27 days with UKV nested in global met (Mk11 and Mk12; 1-13 soundings; 4 threads):
+  peak memory 19.5-19.8 GB on every day, whatever the number of soundings or the global version.
+- About 330 GB read per 30-day back-run (Slurm `AveDiskRead`); the particle loop took 15-48 min
+  of 3-10 h, so nearly all the time is met reading and processing. A one-sounding day cost as much
+  as a 12-sounding one. The slowest (34,800 s, Weybourne Oct 2024 on host1039) matches the
+  slow-node spread above, so it is more likely the node than the age of the met.
+- **The UKV archive has whole days missing** (all 16 partitions): 22 Sep, 7 Nov and 25 Nov 2026.
+- **And at least one truncated file** (24 Jan 2026 11:00, PT6 I file: 6.75 MB, neighbours ~18 MB).
+  NAME stops reading that partition with `ERROR: in reading met data for met module NWP
+  Met.UKV_Mk4_PT6` in `<input>Error.txt` and exits 0 (our job script fails the run). A check that
+  the files only exist does not catch this; walking the file's record-length markers to the end
+  of the file does (~0.1 s per file), as does comparing the record count with neighbouring hours.
+
 ## Runs that look successful but are not
 NAME can exit 0 while writing errors to `<input>Error.txt` (e.g. particles lost when two jobs restored
 met into the same folder at once). Judge a run by its error file; our job scripts fail if it is not

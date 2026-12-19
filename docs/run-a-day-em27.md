@@ -130,8 +130,11 @@ day's jobs start. Our example used:
 | surface-pressure run | 25 s | small |
 | main job (patched NAME 8.7.1, 4 threads, 96 GB requested with UKV) | 3 h 44 min | 20.5 GB |
 
-The memory request is set high on purpose until UKV runs are measured on more days
-(`prepare.py`). Without `--ukv` the main job asks for 32 GB.
+The memory request is set high on purpose (`prepare.py`). Measured since: 19.5-19.8 GB peak on five
+pilot days with UKV in Mk11 and Mk12 global met (campaign `EM27-network-pilot-2026-12-18`), so it
+will come down to 32 GB. Without `--ukv` the main job asks for 32 GB. Run time depends more on the
+node than on the day: most of it is reading 30 days of met (~330 GB with UKV), and the same day has
+taken 3-4× longer on a slow node (`dev/notes/name-behaviour.md`).
 
 ## 3. Check the NAME input
 

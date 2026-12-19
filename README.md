@@ -2,7 +2,8 @@
 
 Tools to run Met Office **NAME** back-run footprints for **satellite column retrievals** on
 [JASMIN](https://www.jasmin.ac.uk), and to process the NAME output into the footprint files
-our inversion systems read.
+our inversion systems read. It also handles ground-based column instruments (EM27/SUN), and
+footprints for surface in situ sites are planned next.
 
 It replaces the ACRG satellite workflow that was spread across three legacy repositories:
 

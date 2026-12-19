@@ -3,7 +3,10 @@
 Handoff notes for coding agents. Humans: start with README.md.
 
 ## Purpose
-Rebuild the ACRG NAME satellite-footprint pipeline (run + process) cleanly on JASMIN.
+Rebuild the ACRG NAME satellite-footprint pipeline (run + process) cleanly on JASMIN. The scope has
+grown to ground-based columns (EM27/SUN, D31), and surface in situ footprints are planned next, once
+the EM27 work is complete. The outputs are read by the ACRG inversion code and by downstream tools
+such as OpenGHG; tool-specific code for those belongs in their own repositories, not here.
 Accuracy is paramount: **reproduce legacy behaviour first, then change it only deliberately.**
 
 ## Read before changing anything
@@ -95,6 +98,9 @@ commit `docs/run-catalogue.yaml` and `docs/runs.md` (generated: never edit them 
 - Patched NAME 8.7.1 (X20): `/gws/ssde/j25b/acrg/mattrigby/NAME-8.7.1-fateid`, group `gws_name`
   only. Its patch is recorded in a local git repository there; never copy it into this repo.
 - ACRG GWS: `/gws/ssde/j25b/acrg` (each user's folder `/gws/ssde/j25b/acrg/$USER`)
+- EM27/SUN data (GEMINI-UK): `/gws/ssde/j25b/geminiuk/netcdf_data_v4/<site>/` (group
+  `gws_geminiuk`). `em27.EM27_ROOT` reads a byte-identical copy in `/gws/ssde/j25b/acrg/ihayward/EM27`
+  (checked 18 Dec 2026).
 - Scratch: `/work/scratch-pw5/$USER/name-satellite/` (`prepare.SCRATCH`; `NAME_SATELLITE_SCRATCH`
   moves it)
 - Legacy code (read-only reference): the GitHub repositories `ACRG-Bristol/NAME_scripts`,

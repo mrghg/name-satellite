@@ -256,6 +256,47 @@ campaigns:
     all other variables identical to the 7 Dec files, which were moved to superseded/footprints_unscaled_2026-12-07/
     (divide the new side histograms by boundary_scale_factor to get them back, to 2e-7).'
   finished: '2026-12-06'
+- id: EM27-network-pilot-2026-12-18
+  project: name-em27
+  title: 'EM27/SUN network pilot: five days covering the untested cases before the full-network run'
+  purpose: 'Measure run time and memory, and check NAME runs cleanly, for cases the full run (all GEMINI-UK
+    EM27 days on the geminiuk GWS, Sep 2024 - Nov 2026) will meet but the May 2025 dense days did not:
+    UKV nested in Mk12 global met, a day just after the Mk11/Mk12 changeover, a day with two instruments
+    (shared releases), the northern edge of the network, and a one-sounding day.'
+  status: in-progress
+  prepared: '2026-12-18'
+  code:
+    commit: 59939ee74719298a62b89f2ac196ccdf7a513276
+    note: 'uncommitted changes: none'
+  config:
+    method: EM27 hourly soundings, column species (XCH4, XCO2, XCO), releases over the whole hour (D31,
+      D33)
+    met: UM1p5km_Mk4PT (UKV) nested in UMG_Mk11PT or UMG_Mk12PT (D32)
+    name_build: NAME 8.7.1, patched (fate records); surface-pressure runs stock 8.7.1
+    domain: EUROPE
+    days: YOR 2026-07-15 (7 soundings, Mk12); UCL 2026-01-30 (2, Mk12, 9 days after the changeover); LEI
+      2025-04-08 (13 soundings from two instruments, 10 release groups, Mk11); BEL 2026-08-24 (12, Mk12);
+      WEY 2024-10-23 (1, Mk11). Back-run periods do not overlap, so no two restore jobs write the same
+      met files, and none crosses a UKV gap (22 Sep, 7 and 25 Nov 2026).
+    options:
+      threads: 4
+      max_travel_days: 30
+      sync_minutes: 6
+      modelled_levels: 16
+      particles: 30/min per level over the hour
+  outputs: []
+  raw: /work/scratch-pw5/mattrigby/name-satellite/em27_network_pilot_20261218 (one folder per site and
+    month)
+  raw_status: on-scratch
+  notes: 'Prepared and submitted 18 Dec 2026 from branch em27-boundary-scaling (59939ee; the run set-up
+    code is the same as main). Job ids in submitted_jobs.txt in each month folder. Before submitting,
+    re-preparing WEY 2025-05-12 with this code gave NAME input, species and column-weight files identical
+    to the dense-days campaign, so those 18 days need not be rerun. Results (19 Dec 2026): YOR, BEL, LEI
+    and WEY completed with empty NAME error files (5 h 29 min, 5 h 31 min, 5 h 35 min and 9 h 40 min;
+    peak memory 19.6-19.8 GB; particle loop 920-2,858 s; ~330 GB read per run). UCL 2026-01-30 failed
+    after 2 h 48 min: the UKV archive file MO202601241100 PT6 (I) is truncated (D35). legacy_layout of
+    the four good days: sides/W within 7e-6, scale factors 1.002-1.058, Leicester written as one file
+    per instrument (SN200, SN203); in legacy_layout/ under the raw folder on scratch.'
 - id: GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_testday-2026-11-12
   project: name-satellite
   title: 'GOSAT-BRAZIL, GOSAT-1 v10.0, 1 Jan 2013: first full test day of the improved workflow'
