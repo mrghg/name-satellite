@@ -43,6 +43,9 @@ Readers: `src/name_satellite/name_output.py` (`read_fields`, `read_name_fate_fil
   (deprecated). `Masking Threshold` can trim small values further.
 - Sizes measured (48 sources, 0–40 m layer, time-integrated): 0.1° ±5° box per group 0.5–3 MB;
   0.5° over South America 13 MB (240 h) / 44 MB (720 h); 2.5° globe 3–15 MB.
+- An output time with nothing in it gets a header-only file (no data rows).
+- Time grids in a backwards run: the output times step back from the grid's start time, so a
+  multi-time grid covering a back-run window starts at the window's last hour (19 Dec 2026).
 
 ## Particle-fate file (`Particles_C1.txt`, "Fate Info? = Yes")
 - After a header, `Source,Travel Time (hr),X (Lat-Long),Y (Lat-Long),Z (<units>)` and one record

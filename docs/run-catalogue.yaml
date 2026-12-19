@@ -297,6 +297,42 @@ campaigns:
     after 2 h 48 min: the UKV archive file MO202601241100 PT6 (I) is truncated (D35). legacy_layout of
     the four good days: sides/W within 7e-6, scale factors 1.002-1.058, Leicester written as one file
     per instrument (SN200, SN203); in legacy_layout/ under the raw folder on scratch.'
+- id: EM27-WEY_20250512_co2-hourly-test-2026-12-19
+  project: name-em27
+  title: 'Hourly CO2 fields (D36): cost and size on one full EM27 day, with and without'
+  purpose: 'Decide whether the EM27 network runs also write hourly CO2 fields over the whole 30-day window
+    (D36): measure the archive size and the extra run time and memory, and check that the time-integrated
+    footprints are unchanged (fixed seed), by running Weybourne 12 May 2025 twice at the same time, with
+    and without --hourly-gases=co2.'
+  status: complete
+  prepared: '2026-12-19'
+  code:
+    commit: a4581c478905a01971bbbca5c382ca83663ced7d
+    note: 'uncommitted changes: none'
+  config:
+    method: EM27 hourly soundings, column species (XCH4, XCO2, XCO), releases over the whole hour (D31,
+      D33)
+    met: UM1p5km_Mk4PT (UKV) nested in UMG_Mk11PT (D32)
+    name_build: NAME 8.7.1, patched (fate records); surface-pressure runs stock 8.7.1
+    domain: EUROPE
+    days: WEY 2025-05-12 (12 soundings), twice
+    options:
+      threads: 4
+      max_travel_days: 30
+      sync_minutes: 6
+      modelled_levels: 16
+      hourly_gases: co2 in with_hourly/, none in without_hourly/
+  outputs: []
+  raw: /work/scratch-pw5/mattrigby/name-satellite/co2_hourly_fullday_20261219 (with_hourly/, without_hourly/)
+  raw_status: on-scratch
+  notes: 'Prepared and submitted 19 Dec 2026 from branch co2-hourly-output (a4581c4). Job ids in submitted_jobs.txt
+    in each month folder. Three 1-hour test runs before this (scratch co2_hourly_test_20261219/): the
+    first two found the hourly grid''s start and an empty-file reader bug (fixed in a4581c4), the third
+    passed (hourly sums within 2.8e-7 of the footprints). RESULT: Rejected (D36). With hourly CO2 fields
+    6 h 41 min (job 18049329), without 3 h 00 min (job 18049333), both on host1143; peak memory 20.8 vs
+    20.7 GB. 732 hourly files, 0.79 GB of text, 29 MB as Fields_hourly.tar.zst; hourly sums equal the
+    footprints within 2.6e-7. Fate records identical apart from order; integrated fields within 2.7e-7
+    (threaded summation order).'
 - id: GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_testday-2026-11-12
   project: name-satellite
   title: 'GOSAT-BRAZIL, GOSAT-1 v10.0, 1 Jan 2013: first full test day of the improved workflow'

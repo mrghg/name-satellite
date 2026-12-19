@@ -49,3 +49,4 @@ Column footprints for the UK EM27/SUN ground-based network (D31, docs/workflow.m
 | `EM27-WEY_20250512_ukv-species-test-2026-12-02` | 2026-12-02 | superseded | EM27/SUN Weybourne, 12 May 2025: UKV nested in global met, one species per column and gas | `0717508` | deleted |
 | `EM27-WEY-GUE_202505_dense-days-2026-12-06` | 2026-12-06 | complete | EM27/SUN Weybourne and Guernsey, May 2025: the data-dense days, for the diurnal cycle | `e16537f01863b196c201ad52ea945b7f2682037a` | in-campaign-folder |
 | `EM27-network-pilot-2026-12-18` | 2026-12-18 | in-progress | EM27/SUN network pilot: five days covering the untested cases before the full-network run | `59939ee74719298a62b89f2ac196ccdf7a513276` | on-scratch |
+| `EM27-WEY_20250512_co2-hourly-test-2026-12-19` | 2026-12-19 | complete | Hourly CO2 fields (D36): cost and size on one full EM27 day, with and without | `a4581c478905a01971bbbca5c382ca83663ced7d` | on-scratch |

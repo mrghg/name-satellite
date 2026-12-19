@@ -95,6 +95,15 @@ def test_fields_folder_combines_output_groups_by_source(tmp_path):
         read_fields_folder(tmp_path)
 
 
+def test_header_only_fields_file_is_all_zeros(tmp_path):
+    # NAME writes only the header when every field is zero everywhere.
+    path = tmp_path / "empty.txt"
+    path.write_text(TINY_FIELDS.split(" 1, 1, 10.00000")[0])
+    fields = read_fields(path)
+    assert fields.shape == (2, 2, 3)
+    assert (fields.values == 0).all()
+
+
 def test_tiny_fields_wrong_coordinate_is_rejected(tmp_path):
     path = tmp_path / "bad.txt"
     path.write_text(TINY_FIELDS.replace("3, 1, 11.00000", "3, 1, 11.50000"))
