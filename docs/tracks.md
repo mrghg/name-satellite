@@ -122,7 +122,7 @@ These use a track's footprints; they are not tracks themselves.
 
 | What | Track | Code | Notes |
 |---|---|---|---|
-| EM27/SUN ground-based columns | improved, with one NAME species per column and UKV met | `em27.py`, `legacy_layout.py`, `prepare` | D31–D33; written in the legacy file layout for the current inversion; guide: [run-a-day-em27.md](run-a-day-em27.md) |
+| EM27/SUN ground-based columns | improved, with one NAME species per column and UKV met; network runs batched | `em27.py`, `legacy_layout.py`, `prepare`, `batch_runs.py`, `batching.py` | D31–D33, D37; written in the legacy file layout for the current inversion; guide: [run-a-day-em27.md](run-a-day-em27.md) |
 | Simulated mole fractions | any | `background.py`, `fluxes.py`, `future/mole_fractions.py` | footprint × flux + background; for checking runs against observations |
 | Run catalogue | all | `run_catalogue.py` | where every kept run is, with its code version ([runs.md](runs.md), D30) |
 

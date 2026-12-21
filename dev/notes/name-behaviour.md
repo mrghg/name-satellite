@@ -221,6 +221,10 @@ branch `future-method`).
   Met.UKV_Mk4_PT6` in `<input>Error.txt` and exits 0 (our job script fails the run). A check that
   the files only exist does not catch this; walking the file's record-length markers to the end
   of the file does (~0.1 s per file), as does comparing the record count with neighbouring hours.
+- Whole archive scanned 19 Dec 2026 (UKV Mk4 Aug 2024 - Dec 2026, global Mk11 Aug 2024 - Jan 2026,
+  Mk12 Dec 2025 - Dec 2026; 865,440 files): only that truncated file is damaged; missing are UKV
+  22 Sep, 7 Nov, 25 Nov 2026 and global Mk12 3 Dec 2026 (whole days, all partitions). Global
+  files take ~1 s each to walk; one task per partition (~8,600 files) runs in ~2.5 h.
 
 ## Hourly output in a 30-day back-run (19 Dec 2026, D36)
 - An hourly time grid in a backwards run: NAME steps the output times back from the grid's start
