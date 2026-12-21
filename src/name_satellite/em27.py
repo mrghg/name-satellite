@@ -211,20 +211,42 @@ def layer_means(levels_hpa, grid_hpa, height_km, h2o, profiles):
     return mass / mass.sum(), means
 
 
-def hourly_soundings(ds, code):
+def _mean(values, axis=0):
+    """Mean ignoring NaN; NaN (no warning) where nothing is finite."""
+    values = np.asarray(values, dtype=float)
+    count = np.isfinite(values).sum(axis=axis)
+    total = np.nansum(values, axis=axis)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(count > 0, total / np.maximum(count, 1), np.nan)
+
+
+def _max(values):
+    """Maximum ignoring NaN; NaN where nothing is finite."""
+    values = np.asarray(values, dtype=float)
+    return float(np.nanmax(values)) if np.isfinite(values).any() else np.nan
+
+
+def hourly_soundings(ds, code, gases=None):
     """One file's good measurements averaged by clock hour, as a sounding table.
+
+    A measurement is good if its quality flag is 1 and its surface pressure and the column of
+    every gas in ``gases`` are defined. Other gases are averaged over the same measurements where
+    they are defined (NaN in an hour where none is): a CH4-only run keeps the hours whose XCO or
+    XCO2 is missing (D37).
 
     Args:
         ds: ``read_file`` output (one instrument, one day).
         code: site code, e.g. "WEY".
+        gases: the gases a measurement must have, e.g. ("ch4",) (default all of ``SPECIES``).
 
     Returns:
         xarray.Dataset (dims sounding, level) as described in the module docstring; empty
         (zero soundings) if the file has no good measurements.
     """
+    required = tuple(SPECIES) if gases is None else tuple(gases)
     good = (ds["qual_flag"].values == 1) & np.isfinite(ds["gndP"].values)
-    for spec in SPECIES.values():
-        good &= np.isfinite(ds[spec["x"]].values)
+    for species in required:
+        good &= np.isfinite(ds[SPECIES[species]["x"]].values)
     times = pd.DatetimeIndex(ds["time"].values)
     hours = times.floor("h")
     grid = ds["pressure_grid"].values.astype(float)
@@ -238,7 +260,7 @@ def hourly_soundings(ds, code):
         levels = em27_levels_hpa(surface)
         profiles = {}
         for species, spec in SPECIES.items():
-            profiles[f"ak_{species}"] = ds[spec["ak"]].values[chosen].mean(axis=0)
+            profiles[f"ak_{species}"] = _mean(ds[spec["ak"]].values[chosen], axis=0)
             profiles[f"prior_{species}"] = ds[spec["prior"]].values * spec["prior_to_table"]
         weight, means = layer_means(levels, grid, height, h2o, profiles)
         nanoseconds = times[chosen].values.astype("datetime64[ns]").astype(np.int64)
@@ -254,12 +276,28 @@ def hourly_soundings(ds, code):
         }
         for species, spec in SPECIES.items():
             x, sigma, kernel, prior = table_names(species)
-            row[x] = ds[spec["x"]].values[chosen].mean() * spec["to_table"]
-            row[sigma] = ds[f"sigma_{spec['x']}"].values[chosen].max() * spec["to_table"]
+            row[x] = float(_mean(ds[spec["x"]].values[chosen])) * spec["to_table"]
+            row[sigma] = _max(ds[f"sigma_{spec['x']}"].values[chosen]) * spec["to_table"]
             row[kernel] = means[f"ak_{species}"]
             row[prior] = means[f"prior_{species}"]
         rows.append(row)
-    return _table(rows, ds, code)
+    table = _table(rows, ds, code)
+    table.attrs["good_measurements_need"] = ", ".join(required)
+    return table
+
+
+def usable_soundings(table, gases):
+    """Soundings whose column can be modelled for every gas in ``gases``: pressure weights,
+    averaging kernel and prior defined on every level (boolean array, one per sounding).
+
+    Some files have no water-vapour or prior profiles (all NaN: 71 of 926 files on 19 Dec 2026),
+    which leaves their soundings' weights and priors undefined."""
+    ok = np.isfinite(table["pressure_weight"].values).all(axis=1)
+    for species in gases:
+        _, _, kernel, prior = table_names(species)
+        ok &= np.isfinite(table[kernel].values).all(axis=1)
+        ok &= np.isfinite(table[prior].values).all(axis=1)
+    return ok
 
 
 def _table(rows, ds, code):
@@ -308,7 +346,7 @@ def _stack(rows, name):
     return np.stack([r[name] for r in rows])
 
 
-def day_table(code, day, cache, root=EM27_ROOT):
+def day_table(code, day, cache, root=EM27_ROOT, gases=None):
     """The hourly sounding table of site ``code`` for ``day``, from all its instruments' files.
 
     Files are copied to ``cache/<site folder>/`` first (and read from there). Returns None if
@@ -328,7 +366,7 @@ def day_table(code, day, cache, root=EM27_ROOT):
             partial = local.with_name(local.name + ".partial")
             shutil.copyfile(path, partial)
             partial.rename(local)
-        tables.append(hourly_soundings(read_file(local), code))
+        tables.append(hourly_soundings(read_file(local), code, gases))
     table = xr.concat(tables, dim="sounding") if len(tables) > 1 else tables[0]
     table.attrs = dict(tables[0].attrs)
     table.attrs["source_file"] = ", ".join(p.name for p in paths)

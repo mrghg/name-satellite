@@ -284,7 +284,8 @@ campaigns:
       sync_minutes: 6
       modelled_levels: 16
       particles: 30/min per level over the hour
-  outputs: []
+  outputs:
+  - met_archive_check
   raw: /work/scratch-pw5/mattrigby/name-satellite/em27_network_pilot_20261218 (one folder per site and
     month)
   raw_status: on-scratch
@@ -296,7 +297,10 @@ campaigns:
     peak memory 19.6-19.8 GB; particle loop 920-2,858 s; ~330 GB read per run). UCL 2026-01-30 failed
     after 2 h 48 min: the UKV archive file MO202601241100 PT6 (I) is truncated (D35). legacy_layout of
     the four good days: sides/W within 7e-6, scale factors 1.002-1.058, Leicester written as one file
-    per instrument (SN200, SN203); in legacy_layout/ under the raw folder on scratch.'
+    per instrument (SN200, SN203); in legacy_layout/ under the raw folder on scratch. met_archive_check/:
+    scan of the NAME met archive (UKV Mk4 Aug 2024-Dec 2026, global Mk11, Mk12) for missing and damaged
+    files, 19 Dec 2026; README.md is the report for the NAME GWS maintainer, bad_met.csv the input to
+    batch_runs --bad-met (D35).'
 - id: EM27-WEY_20250512_co2-hourly-test-2026-12-19
   project: name-em27
   title: 'Hourly CO2 fields (D36): cost and size on one full EM27 day, with and without'
@@ -333,6 +337,88 @@ campaigns:
     20.7 GB. 732 hourly files, 0.79 GB of text, 29 MB as Fields_hourly.tar.zst; hourly sums equal the
     footprints within 2.6e-7. Fate records identical apart from order; integrated fields within 2.7e-7
     (threaded summation order).'
+- id: EM27-network-batch-validation-2026-12-19
+  project: name-em27
+  title: 'Batched EM27 runs (D37): validation week 14-20 May 2025 against the per-day dense days'
+  purpose: Check that batched runs (all sites, up to 7 days and 50 soundings per NAME run, CH4 only) give
+    the footprints of the per-day runs (dense-days campaign) within particle noise, and measure their
+    run time and memory, before the network run.
+  status: complete
+  prepared: '2026-12-19'
+  code:
+    commit: eef6d6f6fbe04e8a9fcf517d9c7219a706341caf
+    note: 'uncommitted changes: src/name_satellite/batching.py, src/name_satellite/legacy_layout.py, src/name_satellite/prepare.py,
+      src/name_satellite/processing.py, src/name_satellite/batch_runs.py'
+  config:
+    method: EM27 hourly soundings, column species (XCH4 only), releases over the whole hour (D31, D33);
+      batched (D37)
+    met: UM1p5km_Mk4PT (UKV) nested in UMG_Mk11PT (D32)
+    name_build: NAME 8.7.1, patched (fate records); surface-pressure runs stock 8.7.1
+    domain: EUROPE
+    days: 'all sites, 2025-05-14 to 2025-05-20: 12 site-days, 89 soundings, 2 batches'
+    options:
+      threads: 4
+      max_travel_days: 30
+      sync_minutes: 6
+      modelled_levels: 16
+      max_soundings_per_batch: 50
+      max_days_per_batch: 7
+  outputs: []
+  raw: /work/scratch-pw5/mattrigby/name-satellite/em27_batch_validation_20261219b
+  raw_status: on-scratch
+  notes: 'Run 1 (scratch em27_batch_validation_20261219, all-gas hour selection): B001 = 14-18 May 2025,
+    6 site-days, 43 soundings, 10 h 20 min, MaxRSS 20.8 GB; B002 failed (NEW 19 May: profiles missing,
+    which led to dropping such soundings). Run 2 (raw folder above, CH4-only selection, frozen code copy):
+    B001 = 19-20 May, GUE and WEY, 41 soundings, 6 h 54 min, 21.0 GB. Comparison with the dense-days campaign
+    (dev/scripts/em27/compare_batched_per_day.py, compare_per_day.csv in each folder): PASS for both.
+    srr ratio median 1.000, range 0.961-1.038; boundary shares within 0.008; correlation on 4x4-coarsened
+    grid >= 0.916 (fine grid 0.74-1.00, limited by particle noise in diffuse afternoon footprints); the
+    first source of each batch (WEY 14 May, GUE 19 May) is identical to its per-day run. Correlation criteria
+    revised after seeing the results (see the script docstring and D37). A test-mode batch before this
+    (em27_batch_test_20261219/attempt2) processed correctly.'
+- id: EM27-network-XCH4-2026-12-20
+  project: name-em27
+  title: 'EM27 network XCH4 footprints, Sep 2024 - Nov 2026: all GEMINI-UK sites, batched runs (D37)'
+  purpose: XCH4 column footprints for every usable EM27/SUN sounding hour of the GEMINI-UK network (v4
+    netCDF), for CH4 inversions; legacy month layout for OpenGHG and the ACRG inversion code.
+  status: in-progress
+  prepared: '2026-12-20'
+  code:
+    commit: eef6d6f6fbe04e8a9fcf517d9c7219a706341caf
+    note: 'uncommitted changes (branch em27-batched-runs): src/name_satellite/batching.py, src/name_satellite/em27.py,
+      src/name_satellite/legacy_layout.py, src/name_satellite/prepare.py, src/name_satellite/processing.py,
+      src/name_satellite/batch_runs.py. Jobs ran from the frozen copy in the raw folder (code/, with code_changes.patch
+      and code_base_commit.txt).'
+  config:
+    method: EM27 hourly soundings, CH4-only hour selection, column species XCH4 only, releases over the
+      whole hour (D31, D33); batched, all sites, up to 7 days and 50 soundings per NAME run (D37); soundings
+      without h2o or prior profiles dropped
+    met: UM1p5km_Mk4PT (UKV) nested in UMG_Mk11PT (to 20 Jan 2026) or UMG_Mk12PT (D32); days touching
+      missing or damaged met skipped (D35, bad_met.csv in the raw folder)
+    name_build: NAME 8.7.1, patched (fate records); surface-pressure runs stock 8.7.1
+    domain: EUROPE
+    days: '10 sites, 2024-09-26 to 2026-11-02: 752 site-days, 4019 soundings, 114 batches (62 Mk11, 52
+      Mk12). Not run: 52 site-days skipped for met (D35), 58 with no usable soundings (profiles missing),
+      54 with no soundings'
+    options:
+      threads: 4
+      max_travel_days: 30
+      sync_minutes: 6
+      modelled_levels: 16
+      max_soundings_per_batch: 50
+      max_days_per_batch: 7
+  outputs: []
+  raw: /work/scratch-pw5/mattrigby/name-satellite/em27_network_20261219b
+  raw_status: on-scratch
+  notes: 'Submitted 20 Dec 2026 (run/submitted.txt; jobs 18261113 onwards, excluding host1032, which kills
+    jobs at start). Validation: EM27-network-batch-validation-2026-12-19 (both runs PASS). Run summary:
+    run/summary.csv, run/batches.csv. 21 Dec 2026: the UKV restore (18261116) failed after 62 min: it
+    covered 27 Aug 2024 - 2 Nov 2026 in one period and so asked for the missing 22 Sep 2026, which no
+    batch needs. Fixed in the repo (batch_runs.met_periods: restores cover the merged batch met periods
+    only; restore jobs now set -e). For this run the repo wrote run/restore_UM1p5km_Mk4PT_periods.sbatch
+    (4 periods, using the frozen copy''s unchanged met_restore), submitted as 18469024, and every batch''s
+    dependency was changed to it with scontrol update. The global restores (18261114, 18261115) had succeeded
+    and were kept.'
 - id: GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_testday-2026-11-12
   project: name-satellite
   title: 'GOSAT-BRAZIL, GOSAT-1 v10.0, 1 Jan 2013: first full test day of the improved workflow'

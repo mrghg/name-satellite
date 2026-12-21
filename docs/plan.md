@@ -249,16 +249,20 @@ import `future`, and the legacy tests keep passing.
   `em27.EM27_ROOT` on 18 Dec 2026): 926 files, 10 sites, Sep 2024 - Nov 2026; 868 days with a good
   hour, 4,564 hourly soundings. No TCCON data there (source to decide).
   - ☑ Re-preparing WEY 12 May 2025 with today's code gives NAME inputs identical to the dense days,
-    so those 18 days are not rerun.
+    so those 18 days could be reused; they are run again with the rest instead (D37: one uniform,
+    batched XCH4 set) and serve as the validation reference.
   - ◐ Pilot (campaign `EM27-network-pilot-2026-12-18`, five days: UKV in Mk12, just after the
     Mk11/Mk12 changeover, two instruments at Leicester, Belfast, a one-sounding day): four ran
     cleanly (5.5-9.7 h on 4 threads; peak memory 19.5-19.8 GB with Mk11 and Mk12; particle loop
     15-48 min, the rest met reading, ~330 GB read per run, so cost hardly depends on the number of
     soundings). UCL 30 Jan 2026 stopped on a truncated UKV archive file (D35); archive scan under way.
-  - ☐ Skip days whose back-run needs missing or damaged UKV met (D35), checked in `prepare`.
-  - ☐ Batch all sites and up to ~7 days into one run (met reading dominates, unlike the satellite
-    runs): estimated ~105 runs and ~3,300 core-hours instead of ~830 runs and ~17,000. Validate on a
-    May 2025 week against the dense-days runs first. Lower the UKV memory request (96 → 32 GB).
+  - ◐ Skip days whose back-run needs missing or damaged met (D35): `batch_runs prepare
+    --bad-met`; the list comes from the archive scan (`met_archive_check_20261219` on scratch).
+  - ◐ Batched runs (D37, `batch_runs.py`): all sites, up to 7 days and 50 soundings per run, XCH4
+    only, 40 GB. Test-mode batch (3 site-days, 2 sites) ran and processed, every particle in
+    exactly one day. Validation week 14-20 May 2025 (campaign
+    `EM27-network-batch-validation-2026-12-19`, 2 batches) against the dense days:
+    `dev/scripts/em27/compare_batched_per_day.py`.
   - ☐ The full run, in batches, then `legacy_layout` per site and month.
 - ◐ Modelled XCH4 on 12 May 2025 (2026-12-06, `dev/scripts/em27/model_xch4.py`): CAMS v25r1
   daily background (surface inversion, 2025, now in `fields/cams-ch4` on the ACRG GWS), each
