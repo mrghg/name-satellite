@@ -1,7 +1,16 @@
 """Several days of soundings in one NAME run (batching), and splitting the output back into days.
 
-Optional and NOT used by ``prepare`` (new runs are one NAME run per day). Tested in stage 2
-(1-7 Jan 2013), where it saved little compute; kept for possible later use.
+Two uses:
+
+* Satellite days (``combine_release_plans``, ``split_batched_output``): optional and NOT used by
+  ``prepare`` (one NAME run per day). Tested in stage 2 (1-7 Jan 2013), where it saved little
+  compute, because particle work dominates those runs.
+* Ground-based column sites (EM27, D37; ``assign_batches``, ``combine_column_days``, used by
+  ``batch_runs``): several sites and up to a week of days in one run. Here met reading dominates
+  (~330 GB and most of the run time per 30-day UKV back-run, whatever the number of soundings),
+  so one run for a week of all sites reads the met once instead of once per site-day. Each day
+  keeps its own folder; in it, the release plan and species names are the batch's, so processing
+  reads the batch's output and keeps that day's part (``processing.read_day``).
 
 Where this sits (see docs/workflow.md)
 --------------------------------------
@@ -32,6 +41,8 @@ first 7-day batch (2,720 sources in one group) failed after 8 h; 2,000 per group
 """
 
 import pandas as pd
+
+from name_satellite.releases import column_species
 
 MAX_SOURCES_PER_RUN = 3000  # NAME 8.7.1: field requests per output time
 
@@ -97,3 +108,86 @@ def split_batched_output(fields, particles, combined_plan, day):
     day_particles = particles[particles["source_number"].isin(renumber)].copy()
     day_particles["source_number"] = day_particles["source_number"].map(renumber)
     return day_fields, day_particles.reset_index(drop=True)
+
+
+# ---------------------------------------------------------------------------------------------
+# Ground-based column sites (EM27, D37): several sites and days per run
+# ---------------------------------------------------------------------------------------------
+
+
+def assign_batches(days, max_soundings, max_days):
+    """Put site-days into batches: consecutive in time, one met version each.
+
+    Greedy, in order of (met version, day, site): a batch takes the next site-day unless that
+    would give it more than ``max_soundings`` soundings, or more than ``max_days`` calendar days
+    from its first day to its last, or a different met version. A site-day is never split.
+
+    Args:
+        days: DataFrame, one row per site-day, with ``day`` (date), ``site``, ``soundings``
+            (number) and ``met_version`` (name).
+        max_soundings: most soundings per run (run time grows with particles).
+        max_days: most calendar days per run (the met window is 30 days + the batch's span).
+
+    Returns:
+        ``days`` sorted as above, with a ``batch`` column (1, 2, ...).
+
+    Raises:
+        ValueError if one site-day alone has more than ``max_soundings`` soundings.
+    """
+    if (days["soundings"] > max_soundings).any():
+        raise ValueError(f"A site-day has more than {max_soundings} soundings")
+    ordered = days.assign(day=pd.to_datetime(days["day"])).sort_values(
+        ["met_version", "day", "site"], kind="stable"
+    )
+    batch, numbers = 0, []
+    first_day, version, count = None, None, 0
+    for row in ordered.itertuples():
+        full = count + row.soundings > max_soundings
+        long = first_day is not None and (row.day - first_day).days + 1 > max_days
+        if batch == 0 or full or long or row.met_version != version:
+            batch += 1
+            first_day, version, count = row.day, row.met_version, 0
+        count += row.soundings
+        numbers.append(batch)
+    return ordered.assign(batch=numbers).reset_index(drop=True)
+
+
+def combine_column_days(days):
+    """Combine several site-days' release plans and column weights into one NAME run's.
+
+    Sources are renumbered over the run (``combine_release_plans``) and the column species
+    named over the run (``releases.column_species``: ``C<n>_<GAS>``, soundings numbered in day
+    order). Release groups are matched by ID (a group's ID is its earliest sounding's ID, unique
+    across sites and days).
+
+    Args:
+        days: dict {day key, e.g. "EM27-WEY/20250512": (plan, weights)}: each day's release plan
+            (SourceID_1..n) and column weights (``releases.column_weights_table``).
+
+    Returns:
+        (plan, weights, species): the run's plan (with ``day`` = the key and
+        ``day_source_name``), all weights (with ``day``) and the run's species table (sounding_id,
+        gas, species, day).
+
+    Raises:
+        ValueError if a release group or sounding appears in two days, or a day's weights name
+        groups that are not in its plan.
+    """
+    plan = combine_release_plans({key: p for key, (p, _) in days.items()})
+    parts = []
+    for key, (day_plan, weights) in days.items():
+        if not set(weights["release_group"]) <= set(day_plan["release_group"]):
+            raise ValueError(f"{key}: column weights for groups not in the release plan")
+        parts.append(weights.assign(day=key))
+    weights = pd.concat(parts, ignore_index=True)
+    groups_per_day = plan.groupby("release_group")["day"].nunique()
+    if (groups_per_day > 1).any():
+        repeated = list(groups_per_day.index[groups_per_day > 1])
+        raise ValueError(f"Release groups in more than one day: {repeated[:3]}")
+    soundings_per_day = weights.groupby("sounding_id")["day"].nunique()
+    if (soundings_per_day > 1).any():
+        raise ValueError("A sounding appears in more than one day")
+    species = column_species(weights)
+    day_of = weights.drop_duplicates("sounding_id").set_index("sounding_id")["day"]
+    species["day"] = species["sounding_id"].map(day_of)
+    return plan, weights, species

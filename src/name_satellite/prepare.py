@@ -207,7 +207,7 @@ THREADS = 4  # about 80% efficient (benchmark, dev/notes/name-behaviour.md)
 # Improved runs use D19, D21 and D22.
 
 
-def read_day_table(product, site, day):
+def read_day_table(product, site, day, gases=None):
     """One day's sounding table (``observations.read_l2`` layout), or None if there is no file.
 
     Satellite products: the day's L2 file, downloaded to ``L2_CACHE``. Ground-based EM27/SUN
@@ -220,7 +220,7 @@ def read_day_table(product, site, day):
     if product == em27.PRODUCT:
         if site.em27_code is None:
             raise ValueError(f"{site.name} is not an EM27 site")
-        return em27.day_table(site.em27_code, day, EM27_CACHE)
+        return em27.day_table(site.em27_code, day, EM27_CACHE, gases=gases)
     if site.em27_code is not None:
         raise ValueError(f"{site.name} is an EM27 site: use the product {em27.PRODUCT!r}")
     try:
@@ -253,12 +253,21 @@ def select_soundings(table, site):
 
 
 def run_settings(
-    site, run_folder, day, threads, test, ukv=False, deep_convection="No", legacy_levels=False
+    site,
+    run_folder,
+    day,
+    threads,
+    test,
+    ukv=False,
+    deep_convection="No",
+    legacy_levels=False,
+    last_day=None,
 ):
     """NAME settings for one day's run (the improved track: ``RunSettings`` defaults).
 
     The met version must cover from 31 days before ``day`` to the day after (30-day travel plus
-    margin); output goes to ``run_folder/output``, met to ``MET_ROOT/<met version>``. With
+    margin), or to the day after ``last_day`` for a run of several days (a batch, ``batch_runs``);
+    output goes to ``run_folder/output``, met to ``MET_ROOT/<met version>``. With
     ``test`` the particles travel 1 hour only. With ``ukv`` (D32), UKV met (``MET_ROOT/<UKV
     version>``) is used where it covers a particle, nested inside the global met; only for sites
     in the EUROPE domain. ``deep_convection`` ("No", "Old", "New") and ``legacy_levels`` (the
@@ -271,7 +280,8 @@ def run_settings(
         met version is archived for that period (D25: only days 29 Apr - 11 May 2013), or UKV
         is asked for outside the EUROPE domain.
     """
-    first, last = day - pd.Timedelta(days=31), day + pd.Timedelta(days=1)
+    last_day = day if last_day is None else pd.Timestamp(last_day)
+    first, last = day - pd.Timedelta(days=31), last_day + pd.Timedelta(days=1)
     met_version = met_version_for_period(first, last)
     nested = {}
     if ukv:
@@ -315,6 +325,16 @@ def comparison_options(info):
     """The set-up comparison options recorded in a ``day.json`` (defaults when absent)."""
     return {"deep_convection": info.get("deep_convection", "No"),
             "legacy_levels": info.get("legacy_levels", False)}  # fmt: skip
+
+
+def column_gases(info):
+    """The gases a column-species day (D33) is run for: ``gases`` in its ``day.json`` if set
+    (e.g. ["ch4"] for the EM27 network run), else all of ``releases.COLUMN_GASES[product]``."""
+    gases = tuple(info.get("gases") or COLUMN_GASES[info["product"]])
+    unknown = set(gases) - set(COLUMN_GASES[info["product"]])
+    if unknown:
+        raise ValueError(f"{info['product']} has no column kernels for {sorted(unknown)}")
+    return gases
 
 
 def levels_and_rates(product, legacy_levels):
@@ -365,6 +385,8 @@ def prepare_day(
     ukv=False,
     deep_convection="No",
     legacy_levels=False,
+    gases=None,
+    jobs=True,
 ):
     """Prepare one day: observation file, surface-pressure run and the main job.
 
@@ -382,6 +404,10 @@ def prepare_day(
         test: 1-hour travel and the debug queue.
         ukv: nest UKV met inside the global met (D32; EUROPE domain only).
         deep_convection, legacy_levels: set-up comparison only (module docstring).
+        gases: column-species products only (D33): the gases to run, e.g. ("ch4",) (default all
+            of ``releases.COLUMN_GASES[product]``); recorded in ``day.json``.
+        jobs: write the day's two job scripts. False for a day run in a batch (``batch_runs``),
+            whose job runs the day's surface-pressure input and the combined NAME input.
 
     Returns:
         A summary dict (one row of summary.csv).
@@ -394,12 +420,23 @@ def prepare_day(
     if legacy_levels and product in COLUMN_GASES:
         raise ValueError(f"--legacy-levels is for the satellite products, not {product}")
     row = {"day": f"{day:%Y-%m-%d}", "status": "", "l2_soundings": 0, "soundings": 0, "sources": 0}
-    table = read_day_table(product, site, day)
+    run_gases = None
+    if product in COLUMN_GASES:
+        run_gases = column_gases({"product": product, "gases": gases})
+    table = read_day_table(product, site, day, run_gases)
     if table is None:
         row["status"] = "no L2 file"
         return row
     row["l2_soundings"] = table.sizes["sounding"]
     table = select_soundings(table, site)
+    if run_gases is not None:
+        # Files without water-vapour or prior profiles give soundings that cannot be modelled.
+        usable = em27.usable_soundings(table, run_gases)
+        row["unusable_soundings"] = int((~usable).sum())
+        table = select(table, usable)
+        if row["unusable_soundings"] and not usable.any():
+            row["status"] = "no usable soundings (profiles missing in the file)"
+            return row
     row["soundings"] = table.sizes["sounding"]
     if row["soundings"] == 0:
         row["status"] = "no soundings in the box"
@@ -415,6 +452,9 @@ def prepare_day(
             "test": test, "ukv": ukv, "prepared_with": code_version()}  # fmt: skip
     if deep_convection != "No" or legacy_levels:
         info.update(deep_convection=deep_convection, legacy_levels=legacy_levels)
+    if gases is not None:
+        info["gases"] = list(gases)
+        column_gases(info)  # fails loudly on a gas the product has no kernel for
     (run_folder / "day.json").write_text(json.dumps(info, indent=2) + "\n")
 
     # Provisional plans from the retrieval's own levels: times and positions are final (only the
@@ -448,6 +488,17 @@ def prepare_day(
         sp_time, sp_memory, main_memory = "00:30:00", "8G", "32G"
     if test:
         sp_time = "00:30:00"  # the debug queue allows at most 1 h
+    timing = run_timing(plan, settings)  # unaffected by the pressures
+    row.update(
+        status="prepared",
+        release_groups=members["release_group"].nunique(),
+        sources=len(plan),
+        met_version=settings.met_version.name,
+        met_start=f"{timing['window_start']:%Y-%m-%dT%H:%M}",
+        met_end=f"{plan['release_start'].max():%Y-%m-%dT%H:%M}",
+    )
+    if not jobs:
+        return row
     write_job_script(folder / "job.sbatch", folder, folder / "input.txt", threads=1, qos=qos,
                      time=sp_time, memory=sp_memory,
                      job_name=f"{site.name}_{day:%Y%m%d}_ps")  # fmt: skip
@@ -464,39 +515,27 @@ def prepare_day(
                      threads=threads, qos=qos, time=time, memory=main_memory,
                      job_name=f"{site.name}_{day:%Y%m%d}", before_name=write_main,
                      name_dir=PATCHED_NAME_DIR)  # fmt: skip
-    timing = run_timing(plan, settings)  # unaffected by the pressures
-    row.update(
-        status="prepared",
-        release_groups=members["release_group"].nunique(),
-        sources=len(plan),
-        met_version=settings.met_version.name,
-        met_start=f"{timing['window_start']:%Y-%m-%dT%H:%M}",
-        met_end=f"{plan['release_start'].max():%Y-%m-%dT%H:%M}",
-    )
     return row
 
 
-def write_main_input(run_folder):
-    """Write a day's release groups, release plan and NAME input from its surface-pressure run.
+def day_release_inputs(run_folder):
+    """A day's release groups, release plan and column weights from its surface-pressure run.
 
-    Run by the day's main job after the surface-pressure job (``submit.sh``); can be run by hand.
-
-    Writes ``surface_pressure.csv`` (retrieval and model surface pressure, hPa, and their ratio),
-    ``release_groups.csv`` (each sounding's release group, D20), ``release_plan.csv`` (one set of
-    releases per group, levels scaled to the model surface, D19) and ``input.txt``.
+    The first half of ``write_main_input``, shared with batched runs (``batch_runs``), which
+    combine several days' plans into one NAME input. Writes ``code_version.json``,
+    ``surface_pressure.csv``, ``release_groups.csv`` and (column-species products)
+    ``column_weights.csv`` in the day folder; not the release plan, species or NAME input.
 
     Args:
         run_folder: the day folder (``WORK/<month folder>/YYYYMMDD``).
 
     Returns:
-        The release plan (DataFrame, as ``release_plan.csv``).
+        dict with ``info`` (day.json), ``site``, ``day``, ``plan`` (release plan, sources
+        SourceID_1..n), ``members`` (sounding -> release group), ``weights`` (column weights, or
+        None) and ``options`` (``comparison_options``).
 
     Raises:
-        FileNotFoundError if a surface-pressure output file is missing. ValueError if the model
-        pressures are implausible (``surface_pressure.read_surface_pressure``,
-        ``surface_pressure_table``), or a modelled
-        release layer reaches above the domain top or the modelled levels carry too little of a
-        sounding's column weight (``releases.check_modelled_levels``, D21).
+        As ``write_main_input``.
     """
     run_folder = Path(run_folder)
     # The code that writes the NAME input (D30): it runs when the job starts, not when prepared.
@@ -541,21 +580,54 @@ def write_main_input(run_folder):
     plan, members = grouped_release_plan(obs, site, n_levels, pressure_levels_hpa=scaled,
                                          particle_rates=rates, release_seconds=seconds)  # fmt: skip
     members.to_csv(run_folder / "release_groups.csv", index=False)
-    plan.to_csv(run_folder / "release_plan.csv", index=False)
-    settings = run_settings(site, run_folder, day, info["threads"], info["test"],
-                            info.get("ukv", False), **options)  # fmt: skip
-    weights = species = None
+    weights = None
     if info["product"] in COLUMN_GASES:
         # One NAME species per sounding and gas (D33): the releases emit them at the soundings'
-        # weights; species.csv names them for processing.
-        weights = column_weights_table(obs, members, n_levels, COLUMN_GASES[info["product"]])
-        species = column_species(weights)
+        # weights.
+        weights = column_weights_table(obs, members, n_levels, column_gases(info))
         weights.to_csv(run_folder / "column_weights.csv", index=False)
-        species.to_csv(run_folder / "species.csv", index=False)
-    write_name_input(run_folder / "input.txt", plan, settings, weights, species)
     print(f"{run_folder}: {len(surface)} soundings in {members['release_group'].nunique()} release "
           f"groups, {len(plan)} releases; model/retrieval surface pressure "
           f"{surface['ratio'].min():.4f}-{surface['ratio'].max():.4f}")  # fmt: skip
+    return {"info": info, "site": site, "day": day, "plan": plan, "members": members,
+            "weights": weights, "options": options}  # fmt: skip
+
+
+def write_main_input(run_folder):
+    """Write a day's release groups, release plan and NAME input from its surface-pressure run.
+
+    Run by the day's main job after the surface-pressure job (``submit.sh``); can be run by hand.
+
+    Writes ``surface_pressure.csv`` (retrieval and model surface pressure, hPa, and their ratio),
+    ``release_groups.csv`` (each sounding's release group, D20), ``release_plan.csv`` (one set of
+    releases per group, levels scaled to the model surface, D19) and ``input.txt``.
+
+    Args:
+        run_folder: the day folder (``WORK/<month folder>/YYYYMMDD``).
+
+    Returns:
+        The release plan (DataFrame, as ``release_plan.csv``).
+
+    Raises:
+        FileNotFoundError if a surface-pressure output file is missing. ValueError if the model
+        pressures are implausible (``surface_pressure.read_surface_pressure``,
+        ``surface_pressure_table``), or a modelled
+        release layer reaches above the domain top or the modelled levels carry too little of a
+        sounding's column weight (``releases.check_modelled_levels``, D21).
+    """
+    run_folder = Path(run_folder)
+    day = day_release_inputs(run_folder)
+    plan, weights = day["plan"], day["weights"]
+    plan.to_csv(run_folder / "release_plan.csv", index=False)
+    info = day["info"]
+    settings = run_settings(day["site"], run_folder, day["day"], info["threads"], info["test"],
+                            info.get("ukv", False), **day["options"])  # fmt: skip
+    species = None
+    if weights is not None:
+        # species.csv names each sounding's species for processing (D33).
+        species = column_species(weights)
+        species.to_csv(run_folder / "species.csv", index=False)
+    write_name_input(run_folder / "input.txt", plan, settings, weights, species)
     return plan
 
 

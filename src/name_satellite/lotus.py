@@ -94,10 +94,14 @@ MET_RESTORE_TEMPLATE = """\
 #SBATCH --output={work}/restore-%j.out
 #SBATCH --error={work}/restore-%j.err
 
+set -e
 cd {repo}
-time ~/.local/bin/uv run --no-sync python -m name_satellite.met_restore \\
-    {version} {start} {end} {folder}
+{commands}
 """
+
+MET_RESTORE_COMMAND = """\
+time ~/.local/bin/uv run --no-sync python -m name_satellite.met_restore \\
+    {version} {start} {end} {folder}"""
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -164,32 +168,49 @@ def write_job_script(
 
 
 def write_met_restore_job(
-    path, work_dir, met_version_name, start, end, met_folder, time="08:00:00", account="acrg"
+    path,
+    work_dir,
+    met_version_name,
+    start,
+    end,
+    met_folder,
+    time="08:00:00",
+    account="acrg",
+    periods=None,
 ):
-    """Write a Slurm job that restores the met for a period into a met folder.
+    """Write a Slurm job that restores the met for a period (or several) into a met folder.
 
     Args:
         path: job script to write.
         work_dir: folder for the job's logs.
         met_version_name: e.g. "UMG_Mk6PT" (``met.MET_VERSIONS``).
-        start, end: period of met needed (ISO strings, e.g. "2012-12-02T14:58").
+        start, end: period of met needed (ISO strings, e.g. "2012-12-02T14:58"); ignored if
+            ``periods`` is given.
         met_folder: where the met files go (shared by the runs that use it).
         time: Slurm time limit.
         account: Slurm account (D15).
+        periods: optional list of (start, end) periods, restored one after another; for runs
+            whose met periods leave gaps (e.g. around missing met, D35), so the gaps are not
+            asked for.
 
     Returns:
         The path written.
     """
+    if periods is None:
+        periods = [(start, end)]
+    commands = "\n".join(
+        MET_RESTORE_COMMAND.format(
+            version=met_version_name, start=period_start, end=period_end, folder=met_folder
+        )
+        for period_start, period_end in periods
+    )
     text = MET_RESTORE_TEMPLATE.format(
         job_name=f"restore_{met_version_name}",
         account=account,
         time=time,
         work=work_dir,
         repo=REPO,
-        version=met_version_name,
-        start=start,
-        end=end,
-        folder=met_folder,
+        commands=commands,
     )
     path = Path(path)
     path.write_text(text)

@@ -235,6 +235,23 @@ covers a particle. Stock NAME takes at most 20 met definitions, so only the glob
 domain needs are kept (2, 5, 6, 9; a reduced definition file is written beside each input), and a
 second restore job links the UKV met. The month folder name ends in `_UKV`.
 
+Network runs are batched (D37, `batch_runs.py`): every site and up to 7 days (50 soundings) in one
+NAME run, because met reading dominates a 30-day UKV back-run:
+
+    uv run python -m name_satellite.batch_runs prepare WORK FIRST LAST --gases=ch4 --ukv \
+        --bad-met=bad_met.csv
+    bash WORK/submit.sh
+
+The day folders are written as above (month folders per site), grouped into `WORK/batches/B<nnn>/`.
+Each batch's job runs its days' surface-pressure inputs, writes the combined input
+(`batch_runs.write_batch_input`: in each day folder, `release_plan.csv` and `species.csv` name the
+batch's sources and species) and runs NAME. `legacy_layout` then works on each month folder as
+usual: `processing.read_day` sees `batch.json` and takes the day's part of the batch's output.
+Site-days whose met period meets missing or damaged met (`--bad-met`, D35) are listed in
+`WORK/summary.csv` and not prepared. The met restores cover only the batches' met periods, merged
+where they overlap (`batch_runs.met_periods`), so missing met between them is never asked for.
+Submit with `--exclude=host1032` added to the `sbatch` lines while that node kills jobs at start.
+
 ## Legacy track: checking against the legacy pipeline
 Each step is first checked against the legacy pipeline's output for GOSAT-BRAZIL, January 2013
 (see [reference-data.md](reference-data.md)), before any deliberate improvements

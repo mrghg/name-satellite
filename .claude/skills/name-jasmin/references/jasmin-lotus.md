@@ -42,6 +42,9 @@ account or account/partition combination specified". Submit from the sci servers
   `/gws/nopw/j04` paths) and don't work.
 - Waiting: check `squeue -u $USER` / `sacct -j <ids> -X -o JobID,JobName,Elapsed,State` now and
   then; if looping, at most once a minute.
+- A bad node kills jobs at once: on 19 Dec 2026 two jobs on host1032 ended FAILED, exit code
+  0:53 (signal 53), elapsed 0 s, with no Slurm log written. Not the job's fault: resubmit with
+  `sbatch --exclude=host1032`, and check `sacct ... NodeList` when a job fails without a log.
 
 ## Measuring NAME's peak memory
 `sacct` MaxRSS misses short jobs, and `/usr/bin/time -v mpirun ...` measures mpirun (10 MB), not

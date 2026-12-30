@@ -48,6 +48,7 @@ import xarray as xr
 
 from name_satellite.em27 import DATA_CREATOR, SOUNDING_SECONDS, SPECIES, table_names
 from name_satellite.legacy.legacy_pipeline import write_legacy_fp_file
+from name_satellite.prepare import column_gases
 from name_satellite.processing import process_day
 from name_satellite.releases import RELEASE_SECONDS
 
@@ -212,8 +213,12 @@ def instrument_of(sounding_ids):
     return np.array([str(s).split("-")[1] for s in sounding_ids])
 
 
-def write_month(month_folder, out_folder, species=tuple(SPECIES)):
+def write_month(month_folder, out_folder, species=None):
     """Process every day of a month folder per species and write the legacy-layout files.
+
+    ``species``: the gases to write, e.g. ("ch4",); default the gases the days were run for
+    (``prepare.column_gases``: all three, or those in ``day.json``, e.g. only CH4 for the network
+    run, D37), which must be the same for every day.
 
     One footprint file per species, and daily observation files per species, for the site; when
     the month has soundings from more than one instrument at the site (Leicester), one set per
@@ -229,6 +234,13 @@ def write_month(month_folder, out_folder, species=tuple(SPECIES)):
         raise ValueError(f"No day folders in {month_folder}")
     info = json.loads((days[0] / "day.json").read_text())
     site = info["site"]
+    run_for = {column_gases(json.loads((d / "day.json").read_text())) for d in days}
+    if len(run_for) != 1:
+        raise ValueError(f"{month_folder}: days run for different gases {sorted(run_for)}")
+    if species is None:
+        species = run_for.pop()
+    elif not set(species) <= set(run_for.pop()):
+        raise ValueError(f"{month_folder}: not run for all of {species}")
     release_hours = RELEASE_SECONDS.get(info["product"], 60) / 3600
     obs_days = {}
     for day_folder in days:
@@ -313,7 +325,7 @@ def _add_attributes(path, attrs):
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     flags = dict(a.removeprefix("--").split("=", 1) for a in sys.argv[1:] if "=" in a)
-    chosen = tuple(flags["species"].split(",")) if "species" in flags else tuple(SPECIES)
-    if len(args) != 2 or not set(chosen) <= set(SPECIES):
+    chosen = tuple(flags["species"].split(",")) if "species" in flags else None
+    if len(args) != 2 or not set(chosen or ()) <= set(SPECIES):
         sys.exit(__doc__)
     write_month(args[0], args[1], chosen)

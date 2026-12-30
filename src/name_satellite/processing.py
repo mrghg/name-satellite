@@ -59,6 +59,7 @@ The steps, for each day:
 Every footprint here is exact for its sounding: ``footprint_index`` is the identity (D23).
 """
 
+import functools
 import json
 from pathlib import Path
 
@@ -137,30 +138,71 @@ def read_day(day_folder, allow_test=False):
             f"{day_folder}/release_plan.csv has no release_group column: prepared before "
             "2026-11-13 (when it was called sounding_id); prepare the day again"
         )
-    output = day_folder / "output"
     # Column species (D33): one field per sounding and gas, named in species.csv (written by
     # prepare for COLUMN_GASES products); runs without it have one field per release.
     column_species = None
     if (day_folder / "species.csv").exists():
         column_species = pd.read_csv(day_folder / "species.csv", dtype=str)
-    fields = read_fields_folder(output, label="source" if column_species is None else "species")
+    label = "source" if column_species is None else "species"
+    if (day_folder / "batch.json").exists():
+        # A day run in a batch (D37): its plan and species.csv name the batch's sources and
+        # species, so its part of the batch's output is picked by those names.
+        batch = json.loads((day_folder / "batch.json").read_text())["batch_folder"]
+        output = read_run_output(batch, label)
+        particles = output["particles"]
+        particles = particles[particles["source_number"].isin(
+            [int(n.removeprefix("SourceID_")) for n in plan["source_name"]])]  # fmt: skip
+        met = output["met"][output["met"]["release_group"].isin(plan["release_group"])]
+    else:
+        output = read_run_output(day_folder, label)
+        particles, met = output["particles"], output["met"]
+    fields, name_version = output["fields"], output["name_version"]
+    settings = run_settings(site, day_folder, day, info["threads"], info["test"],
+                            info.get("ukv", False), **comparison_options(info))  # fmt: skip
+    # X20 repeats are one particle time step apart, and a step is never longer than the sync time.
+    particles = drop_repeated_fate_records(particles, max_gap_seconds=60.0 * settings.sync_minutes)
+    return {"info": info, "site": site, "obs": obs, "members": members, "plan": plan,
+            "fields": fields, "particles": particles, "met": met, "name_version": name_version,
+            "settings": settings, "species": column_species}  # fmt: skip
+
+
+@functools.lru_cache(maxsize=1)
+def read_run_output(run_folder, label):
+    """The NAME output of one run folder: a day's, or a batch's (D37), read once.
+
+    Cached (the last run read), so the days of a batch processed one after another read the
+    batch's output once.
+
+    Args:
+        run_folder: a day folder or batch folder (str); its ``release_plan.csv`` is the plan the
+            run was written from (a batch's has a ``day`` column).
+        label: "source" (one field per release) or "species" (column species, D33).
+
+    Returns:
+        dict with ``fields`` (``name_output.read_fields_folder``, ppm s), ``particles`` (fate
+        records, before ``drop_repeated_fate_records``), ``met`` (``read_release_met``, one row
+        per release group of the run) and ``name_version`` (as NAME prints it).
+
+    Raises:
+        ValueError if the fields are not in ppm s or the fate heights not in m agl (D24).
+    """
+    run_folder = Path(run_folder)
+    output = run_folder / "output"
+    plan = pd.read_csv(run_folder / "release_plan.csv",
+                       parse_dates=["release_start", "release_end"],
+                       dtype={"release_group": str})  # fmt: skip
+    fields = read_fields_folder(output, label=label)
     if set(fields["units"].values) != {"ppm s"}:
         raise ValueError(f"Expected mixing ratio in ppm s, got {set(fields['units'].values)}")
     particles, z_units = read_name_fate_file(output / "Particles_C1.txt")
     if z_units != "m agl":
         raise ValueError(f"Fate heights are in {z_units}; expected m agl (D24)")
-    settings = run_settings(site, day_folder, day, info["threads"], info["test"],
-                            info.get("ukv", False), **comparison_options(info))  # fmt: skip
-    # X20 repeats are one particle time step apart, and a step is never longer than the sync time.
-    particles = drop_repeated_fate_records(particles, max_gap_seconds=60.0 * settings.sync_minutes)
     met = read_release_met(output, release_met_soundings(plan))
     # The NAME version is the first line of every NAME output file, e.g. "NAME III (version 8.7.1)".
     fields_file = sorted(output.glob("Fields_grid1*_C1_T1_*.txt*"))[0]
     with open(fields_file) as f:
         name_version = f.readline().strip()
-    return {"info": info, "site": site, "obs": obs, "members": members, "plan": plan,
-            "fields": fields, "particles": particles, "met": met, "name_version": name_version,
-            "settings": settings, "species": column_species}  # fmt: skip
+    return {"fields": fields, "particles": particles, "met": met, "name_version": name_version}
 
 
 # ---------------------------------------------------------------------------------------------

@@ -14,7 +14,9 @@ from name_satellite.prepare import read_day_table
 N_GRID = 49
 
 
-def synthetic_file(path, times, flags, xch4_ppm, surface_hpa=1000.0, ak=None):
+def synthetic_file(
+    path, times, flags, xch4_ppm, surface_hpa=1000.0, ak=None, xco_ppm=0.09, h2o=0.01
+):
     """A daily file in the PROFFAST layout (times: list of strings, UTC)."""
     height_km = np.linspace(0.02, 75.0, N_GRID)
     pressure = surface_hpa * np.exp(-height_km / 7.5)
@@ -30,12 +32,13 @@ def synthetic_file(path, times, flags, xch4_ppm, surface_hpa=1000.0, ak=None):
         "gndP": ("time", np.full(n, surface_hpa)),
         "height_grid": ("altitude", height_km),
         "pressure_grid": ("altitude", pressure),
-        "h2o_apriori": ("altitude", np.full(N_GRID, 0.01)),
+        "h2o_apriori": ("altitude", np.full(N_GRID, h2o)),
         "ch4_apriori": ("altitude", np.linspace(1900.0, 1500.0, N_GRID)),
         "co2_apriori": ("altitude", np.full(N_GRID, 420.0)),
         "co_apriori": ("altitude", np.full(N_GRID, 90.0)),
     }
-    for gas, value in (("XCH4", xch4_ppm), ("XCO2", np.full(n, 420.0)), ("XCO", np.full(n, 0.09))):
+    xco = np.broadcast_to(np.asarray(xco_ppm, dtype=float), (n,))
+    for gas, value in (("XCH4", xch4_ppm), ("XCO2", np.full(n, 420.0)), ("XCO", xco)):
         data[gas] = ("time", np.asarray(value, dtype=float))
         data[f"sigma_{gas}"] = ("time", np.linspace(0.001, 0.002, n))
         data[f"{gas}_AK"] = (("time", "altitude"), kernel)
@@ -292,3 +295,30 @@ def test_boundary_shares_refuse_shares_that_do_not_add_up():
     day["particle_fraction_inside"] = day["particle_fraction_inside"] + 0.01
     with pytest.raises(ValueError, match="do not add up"):
         boundary_shares(day)
+
+
+def test_a_ch4_run_keeps_hours_without_co(tmp_path):
+    """D37: measurements need only the run's gases; others are averaged where defined."""
+    folder = tmp_path / "root" / "weybourne"
+    folder.mkdir(parents=True)
+    times = ["2025-05-12 10:10", "2025-05-12 10:20", "2025-05-12 11:05"]
+    synthetic_file(folder / "gemini_uk_SN196_wey_250512.nc", times, [1, 1, 1],
+                   [1.90, 1.92, 1.88], xco_ppm=[0.09, np.nan, np.nan])  # fmt: skip
+    root, cache = tmp_path / "root", tmp_path / "cache"
+    every_gas = em27.day_table("WEY", "2025-05-12", cache, root=root)
+    assert every_gas["sounding_id"].values.tolist() == ["WEY-SN196-2025051210"]
+    ch4 = em27.day_table("WEY", "2025-05-12", cache, root=root, gases=("ch4",))
+    assert ch4.sizes["sounding"] == 2
+    assert ch4["xch4"].values[0] == pytest.approx(1910.0)  # both measurements of 10:00
+    assert ch4["xco"].values[0] == pytest.approx(90.0)  # the one with CO
+    assert np.isnan(ch4["xco"].values[1])
+    assert ch4.attrs["good_measurements_need"] == "ch4"
+
+
+def test_soundings_without_profiles_are_not_usable(tmp_path):
+    folder = tmp_path / "root" / "weybourne"
+    folder.mkdir(parents=True)
+    synthetic_file(folder / "gemini_uk_SN196_wey_250512.nc", ["2025-05-12 10:10"], [1], [1.9],
+                   h2o=np.nan)  # fmt: skip
+    table = em27.day_table("WEY", "2025-05-12", tmp_path / "cache", root=tmp_path / "root")
+    assert not em27.usable_soundings(table, ("ch4",)).any()
