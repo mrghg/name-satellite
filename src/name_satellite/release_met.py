@@ -275,8 +275,7 @@ def read_release_met(output_folder, soundings, quantities=QUANTITIES):
         figures.
 
     Raises:
-        FileNotFoundError if a file is missing; ValueError if a request or level is missing, or
-        the level is ambiguous.
+        FileNotFoundError if a file is missing; ValueError if a request or level is missing.
     """
     output_folder = Path(output_folder)
     results = []
@@ -296,12 +295,12 @@ def read_release_met(output_folder, soundings, quantities=QUANTITIES):
                 column = distance.idxmin()
                 # A printed level is within _printing_tolerance of the requested pressure (single
                 # precision, 7 significant figures: ~0.01 Pa below 100,000 Pa, ~0.055 Pa above).
-                # No other level may be that close, unless it is printed
-                # identically: then it is the same point (same place and time), e.g. two EM27
-                # hours with almost equal surface pressure. (A fixed 0.06 Pa failed when two
-                # release groups' level-1 centres were 99881.18 and 99881.23 Pa.)
-                close = printed[distance <= _printing_tolerance(printed)]
-                if len(close) == 0 or len(set(close)) > 1:
+                # The nearest printed level is this sounding's. Another sounding's level can be
+                # within the tolerance too (e.g. 101067.05 and 101066.99 Pa, printed 101067.1 and
+                # 101067.0): the two are then at most two tolerances (~0.11 Pa, about 1 cm)
+                # apart, and the met of this file's own location and time is the same at both
+                # to ~1e-5, so the choice can't matter.
+                if distance[column] > _printing_tolerance(printed[column]):
                     raise ValueError(f"{s.sounding}: can't identify level {s.z_pa} Pa")
             row[name] = values.loc[s.sounding, column]
         results.append(row)

@@ -141,3 +141,21 @@ def test_read_release_met_tells_apart_levels_printed_close_together(tmp_path):
     soundings["z_pa"] = 99881.205  # halfway (0.025 Pa from each): neither is close enough
     with pytest.raises(ValueError, match="can't identify level"):
         read_release_met(tmp_path, soundings, quantities)
+
+
+def test_read_release_met_takes_the_nearest_of_two_levels_within_tolerance(tmp_path):
+    # Belfast, 26 May 2026 (EM27 network run, batch B080): two hours' level-1 pressures 0.06 Pa
+    # apart above 100,000 Pa, where NAME prints 0.1 Pa steps. Both labels are within the tolerance.
+    from name_satellite.release_met import read_release_met
+
+    text = TINY_OUTPUT.replace(
+        "Z = 100097.1 Pa, Z = 99886.84 Pa", "Z = 101067.1 Pa, Z = 101067.0 Pa"
+    )
+    (tmp_path / "ReleaseMet_S0001_C1.txt").write_text(text)
+    quantities = [("T", "Temperature (K)", "release")]
+    chosen = []
+    for z_pa in (101067.05424242427, 101066.99166666667):
+        soundings = pd.DataFrame({"sounding": ["S0001"], "z_pa": [z_pa]})
+        chosen.append(read_release_met(tmp_path, soundings, quantities).iloc[0, -1])
+    assert chosen[1] == 298.8596  # the second T column (101067.0 Pa)
+    assert chosen[0] != chosen[1]

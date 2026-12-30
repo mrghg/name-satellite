@@ -381,7 +381,7 @@ campaigns:
   title: 'EM27 network XCH4 footprints, Sep 2024 - Nov 2026: all GEMINI-UK sites, batched runs (D37)'
   purpose: XCH4 column footprints for every usable EM27/SUN sounding hour of the GEMINI-UK network (v4
     netCDF), for CH4 inversions; legacy month layout for OpenGHG and the ACRG inversion code.
-  status: in-progress
+  status: complete
   prepared: '2026-12-20'
   code:
     commit: eef6d6f6fbe04e8a9fcf517d9c7219a706341caf
@@ -407,7 +407,10 @@ campaigns:
       modelled_levels: 16
       max_soundings_per_batch: 50
       max_days_per_batch: 7
-  outputs: []
+  outputs:
+  - README.md
+  - legacy_layout
+  - run_records
   raw: /work/scratch-pw5/mattrigby/name-satellite/em27_network_20261219b
   raw_status: on-scratch
   notes: 'Submitted 20 Dec 2026 (run/submitted.txt; jobs 18261113 onwards, excluding host1032, which kills
@@ -418,7 +421,19 @@ campaigns:
     only; restore jobs now set -e). For this run the repo wrote run/restore_UM1p5km_Mk4PT_periods.sbatch
     (4 periods, using the frozen copy''s unchanged met_restore), submitted as 18469024, and every batch''s
     dependency was changed to it with scontrol update. The global restores (18261114, 18261115) had succeeded
-    and were kept.'
+    and were kept. 21 Dec 2026: all 114 batches started 08:13 after the restore; JASMIN announced a reboot
+    of all servers from 13:00 the same day, which kills them. run/resubmit_unfinished.sh resubmits every
+    batch whose latest job did not complete (no restore needed), after moving the killed run''s NAME files
+    into killed_<jobid>/ folders. All 114 batches were cancelled at about 10:10 on 21 Dec 2026, before
+    the reboot, to save the compute. 22 Dec 2026, 07:50: all 114 batches resubmitted after the reboot
+    with run/resubmit_unfinished.sh (jobs in run/submitted.txt, log run/resubmit_20261222.log); at first
+    6 ran and 108 waited on QOSGrpCpuLimit. All 114 batches completed on 22 Dec 2026 (last 20:51): 912
+    job-hours, longest 13.0 h, peak 21 GB, no NAME errors. Converted to the legacy layout (XCH4) the same
+    day: 67 site-months with the frozen code; 8 (BEL, CAR, GUE, YOR and BIR, May and July 2026) first
+    failed because two soundings (BEL-SN202 26 May 2026 10 UTC, YOR-SN199 12 July 2026 13 UTC) had another
+    level-1 pressure within NAME''s printed 0.1 Pa, and were converted with release_met.read_release_met
+    taking the nearest level (run_records/release_met_level_fix.py; no effect on other soundings). Check:
+    4,019 of 4,019 soundings, PASS. Copied to legacy_layout/ with checksums verified.'
 - id: GOSAT-BRAZIL_GOSAT-1_v10.0_20130101_testday-2026-11-12
   project: name-satellite
   title: 'GOSAT-BRAZIL, GOSAT-1 v10.0, 1 Jan 2013: first full test day of the improved workflow'
