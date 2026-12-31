@@ -26,12 +26,24 @@ Per day (``process_day``), from the run folder written by ``future.setup``:
 4. The 0.1° and 0.5° boxes go into fixed-size blocks (``future.grids``: 125 x 125, 105 x 105),
    zero-padded, with their offset in the global grid of that level and their true shape.
 
+Before any of this, ``future.run_checks`` checks that the run is sound: NAME's error file is empty
+and every particle released has one valid end record. (Fractions of the records received would sum
+to 1 even if particles were missing.)
+
 ``process_day`` also reads one part of a split day (``future.setup.split_plan``): the soundings
 whose release groups that part ran.
 
-``process_month`` assembles the days, sorted by time and sounding ID, and ``write_file`` writes
-float32 arrays rounded to 10 significant bits (BitRound) and compressed (zlib 4, shuffle), one
-sounding per chunk, as the main processing does.
+``process_month`` assembles the days, sorted by time and sounding ID, after checking them against
+the month's ``summary.csv`` and against each other (same settings, no sounding twice).
+``write_file`` writes float32 arrays rounded to 10 significant bits (BitRound) and compressed
+(zlib 4, shuffle), one sounding per chunk, as the main processing does, with the runs' settings and
+code versions as global attributes. ``particle_ends`` writes every particle's end record beside it,
+because the raw NAME output is deleted from scratch.
+
+Files written to OUT_FOLDER, never over an existing one::
+
+    <month folder>.nc, <month folder>_particle_ends.nc              every day of the month
+    <month folder>_subset-<days>.nc, ..._particle_ends.nc           some days only
 
 Command line::
 
@@ -60,7 +72,24 @@ from name_satellite.future.grids import (
     global_centres,
     offset_from_centres,
 )
-from name_satellite.future.setup import MAX_AGE_HOURS, SYNC_MINUTES, column_weights
+from name_satellite.future.particle_ends import (
+    combine_particle_ends,
+    particle_ends_of_run,
+    write_particle_ends,
+)
+from name_satellite.future.run_checks import (
+    LEFT_DOMAIN,
+    check_particles,
+    check_runs_finished,
+    check_same_settings,
+    code_versions_of_run,
+    month_days,
+    run_max_age_hours,
+    run_problems,
+    run_settings_record,
+)
+from name_satellite.future.setup import SYNC_MINUTES, column_weights
+from name_satellite.future.write_netcdf import write_new_file
 from name_satellite.name_output import (
     drop_repeated_fate_records,
     read_fields,
@@ -72,7 +101,11 @@ from name_satellite.releases import MODELLED_LEVELS
 END_DZ_M = 1000.0
 END_TOP_M = 20000.0
 N_END_HEIGHTS = int(END_TOP_M / END_DZ_M) + 1  # 20 bins of 1 km, then "left through the top"
-LEFT_DOMAIN = 8  # fate-code bit (patched NAME, X20): the particle left the domain (here: the top)
+# Changed whenever variables, their meaning or the global attributes change (docs/future/
+# file-format.md, "Versions").
+FILE_FORMAT_VERSION = "0.2"
+# docs/decisions.md entries that shape these files (and D28 for runs with the "species" layout).
+DECISIONS_APPLIED = "D19, D20, D21, D22, D24, D26, D27"
 BITROUND_BITS = 10
 ROUNDED = ("srr_fine", "srr_medium", "srr_coarse", "end_positions")
 
@@ -88,12 +121,16 @@ def read_run(day_folder, allow_test=False, with_fields=True):
     ``with_fields=False`` skips the fields files (``future.trajectories`` needs only the rest).
 
     Raises:
-        ValueError for a test run (unless ``allow_test``) or a missing fields file.
+        ValueError for a test run (unless ``allow_test``), a missing fields file, a run with NAME
+        errors, or missing or impossible particle records (``run_checks``).
     """
     day_folder = Path(day_folder)
     info = json.loads((day_folder / "day.json").read_text())
     if info["options"]["test"] and not allow_test:
         raise ValueError(f"{day_folder} is a test run (1 h of travel); use --allow-test")
+    problems = run_problems(day_folder)
+    if problems:
+        raise ValueError("; ".join(problems))
     day = pd.Timestamp(info["day"])
     # A part of a split day (future.setup.split_plan) has the day's observations and release
     # groups in the day folder, and its own release plan, grids and output.
@@ -133,8 +170,9 @@ def read_run(day_folder, allow_test=False, with_fields=True):
         raise ValueError(f"Fate heights in {z_units}, expected m agl")
     # Repeated exit records lie at most one sync step apart (X20).
     particles = drop_repeated_fate_records(particles, max_gap_seconds=60.0 * SYNC_MINUTES)
-    return {"info": info, "obs": obs, "plan": plan, "members": members, "boxes": boxes,
-            "fields": fields, "particles": particles, "layout": layout,
+    check_particles(particles, plan, run_max_age_hours(info["options"]), day_folder.name)
+    return {"folder": day_folder, "info": info, "obs": obs, "plan": plan, "members": members,
+            "boxes": boxes, "fields": fields, "particles": particles, "layout": layout,
             "species": species}  # fmt: skip
 
 
@@ -212,7 +250,11 @@ def process_day(day_folder, allow_test=False):
         ValueError if IDs disagree, a group lacks levels 1..n, a grid is not at its box, or the
         particle accounting does not add up.
     """
-    run = read_run(day_folder, allow_test)
+    return process_run(read_run(day_folder, allow_test))
+
+
+def process_run(run):
+    """As ``process_day``, for a run already read (``read_run``)."""
     obs, plan, members, boxes = run["obs"], run["plan"], run["members"], run["boxes"]
     fields, particles = run["fields"], run["particles"]
     product = run["info"]["product"]
@@ -221,9 +263,7 @@ def process_day(day_folder, allow_test=False):
     if len(durations) != 1:
         raise ValueError(f"Releases of different durations: {durations}")
     release_seconds = float(durations[0])
-    # Runs prepared before Options.max_age_hours existed travelled MAX_AGE_HOURS.
-    options = run["info"]["options"]
-    max_age_hours = 1 if options["test"] else options.get("max_age_hours", MAX_AGE_HOURS)
+    max_age_hours = run_max_age_hours(run["info"]["options"])
 
     sounding_ids = [str(s) for s in obs["sounding_id"].values]
     group_of = members.set_index("sounding_id")["release_group"]
@@ -370,18 +410,82 @@ def process_day(day_folder, allow_test=False):
 
 
 def process_month(month_folder, days=None, allow_test=False):
-    """Every day folder (YYYYMMDD) of the month, or only ``days``, assembled and sorted."""
-    folders = sorted(p for p in Path(month_folder).iterdir()
-                     if p.is_dir() and p.name.isdigit() and len(p.name) == 8)  # fmt: skip
-    if days is not None:
-        folders = [p for p in folders if p.name in days]
-    if not folders:
-        raise ValueError(f"No day folders to process in {month_folder}")
-    parts = [process_day(f, allow_test) for f in folders]
-    ds = xr.concat(parts, dim="sounding_id", data_vars="minimal", coords="minimal",
+    """Every day prepared in the month folder, or only ``days`` ("YYYYMMDD"): one Dataset of
+    footprints, sorted by time and sounding ID, and one of particle ends (``particle_ends``).
+
+    Raises:
+        ValueError if a day's run is missing, unfinished or unsound, the days were run with
+        different settings, or a sounding is in two days (``run_checks``).
+    """
+    month_folder = Path(month_folder)
+    chosen, complete, not_run = month_days(month_folder, days)
+    check_runs_finished(month_folder, chosen)
+
+    footprints, ends, settings, versions = [], [], {}, {}
+    for day in chosen:
+        run = read_run(month_folder / day, allow_test)
+        settings[day] = run_settings_record(run["folder"], run["info"], run["plan"])
+        versions[day] = code_versions_of_run(run["folder"], run["info"])
+        check_same_settings(settings)  # after every day, so that a mismatch shows early
+        footprints.append(process_run(run))
+        ends.append(particle_ends_of_run(run))
+
+    ds = xr.concat(footprints, dim="sounding_id", data_vars="minimal", coords="minimal",
                    compat="override", combine_attrs="override")  # fmt: skip
-    order = np.lexsort((ds["sounding_id"].values.astype(str), ds["time"].values))
-    return ds.isel(sounding_id=order)
+    ids = pd.Index(ds["sounding_id"].values.astype(str))
+    if ids.has_duplicates:
+        raise ValueError(f"Soundings in two days: {list(ids[ids.duplicated()][:5])}")
+    order = np.lexsort((ids.to_numpy(dtype=str), ds["time"].values))
+    ds = ds.isel(sounding_id=order)
+    ds.attrs = month_attributes(settings[chosen[0]], versions, chosen, complete, not_run) | {
+        "max_age_hours": ds.attrs["max_age_hours"],
+        "options": ds.attrs["options"],
+    }
+    return ds, combine_particle_ends(ends)
+
+
+def month_attributes(settings, versions, days, complete, not_run):
+    """Global attributes that say what the file holds and how its runs were made.
+
+    settings: the days' common ``run_checks.run_settings_record``; versions: {day: (commit that
+    prepared it, commit that wrote its NAME input)}; the rest from ``run_checks.month_days``.
+    """
+    prepared_with = sorted({v[0] for v in versions.values()})
+    input_with = sorted({v[1] for v in versions.values()})
+    # netCDF attributes cannot be True/False.
+    settings = {k: str(v) if isinstance(v, bool) else v for k, v in settings.items()}
+    return {
+        **settings,
+        "file_format_version": FILE_FORMAT_VERSION,
+        "decisions_applied": DECISIONS_APPLIED
+        + (", D28" if settings["release_layout"] == "species" else ""),
+        "complete_month": "yes" if complete else "no",
+        "days": ", ".join(days),
+        "days_without_runs": ", ".join(f"{d} ({why})" for d, why in not_run.items()) or "none",
+        "code_prepared_runs": ", ".join(prepared_with),
+        "code_wrote_name_input": ", ".join(input_with),
+        "software": "name-satellite",
+        "software_commit": software_commit(),
+    }
+
+
+def output_paths(month_folder, out_folder, days=None):
+    """(footprint file, particle-end file) for the days asked for; see the module docstring.
+
+    Raises:
+        FileExistsError if either exists.
+    """
+    chosen, complete, _ = month_days(month_folder, days)
+    stem = Path(month_folder).name
+    if not complete:
+        # Up to three days by name; more by first, last and number.
+        label = "-".join(chosen) if len(chosen) <= 3 else f"{chosen[0]}-to-{chosen[-1]}"
+        stem += f"_subset-{label}" + (f"-{len(chosen)}days" if len(chosen) > 3 else "")
+    paths = Path(out_folder) / f"{stem}.nc", Path(out_folder) / f"{stem}_particle_ends.nc"
+    for path in paths:
+        if path.exists():
+            raise FileExistsError(f"{path} already exists; choose a new folder")
+    return paths
 
 
 ATTRIBUTES = {
@@ -404,15 +508,17 @@ ATTRIBUTES = {
 
 
 def write_file(ds, path):
-    """Write the month file (float32, BitRound 10 bits, zlib 4 + shuffle, one sounding a chunk)."""
+    """Write the footprint file (float32, BitRound 10 bits, zlib 4 + shuffle, one sounding a chunk).
+
+    It is written under a temporary name, read back and compared, then renamed
+    (``write_netcdf.write_new_file``); an existing file is never overwritten.
+    """
     ds = ds.copy()
     for name, (long_name, units) in ATTRIBUTES.items():
         ds[name].attrs.update(long_name=long_name, **({"units": units} if units else {}))
     ds.attrs.update(
         title="NAME column footprints on nested grids (future method; draft)",
         layout="docs/future/file-format.md (name-satellite)",
-        software="name-satellite",
-        software_commit=software_commit(),
         created=pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds"),
     )
     encoding = {}
@@ -423,17 +529,19 @@ def write_file(ds, path):
     for name in ds.data_vars:
         if name not in encoding and ds[name].dtype.kind == "f":
             encoding[name] = {"dtype": "float64", "zlib": True}
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    ds.to_netcdf(path, engine="netcdf4", format="NETCDF4", encoding=encoding)
-    return path
+    # BitRound changes a value by at most 2**-(bits + 1) of itself; the margin is for float32.
+    tolerance = dict.fromkeys(ROUNDED, 1.01 * 2.0 ** -(BITROUND_BITS + 1))
+    return write_new_file(ds, path, encoding, tolerance)
 
 
 if __name__ == "__main__":
     arguments = [a for a in sys.argv[1:] if not a.startswith("--")]
     chosen = [a.removeprefix("--days=") for a in sys.argv[1:] if a.startswith("--days=")]
+    chosen = chosen[0].split(",") if chosen else None
     month_folder, out_folder = Path(arguments[0]), Path(arguments[1])
-    dataset = process_month(month_folder, chosen[0].split(",") if chosen else None,
-                            allow_test="--allow-test" in sys.argv[1:])  # fmt: skip
-    path = write_file(dataset, out_folder / f"{month_folder.name}.nc")
-    print(f"Wrote {path}: {dataset.sizes['sounding_id']} soundings")
+    footprint_path, ends_path = output_paths(month_folder, out_folder, chosen)
+    footprints, ends = process_month(month_folder, chosen, "--allow-test" in sys.argv[1:])
+    write_file(footprints, footprint_path)
+    write_particle_ends(ends, ends_path, footprints.attrs)
+    print(f"Wrote {footprint_path}: {footprints.sizes['sounding_id']} soundings")
+    print(f"Wrote {ends_path}: {ends.sizes['particle']} particles")

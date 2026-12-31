@@ -84,6 +84,7 @@ variant folder (``profile_<name>``) has ``day.json`` naming the day folders it u
 """
 
 import dataclasses
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -160,6 +161,8 @@ REQUESTS_PER_RELEASE = {"nested": 3, "coarse": 1}  # per Options.output_grids
 # Species particles can carry in NAME 8.7.1 (not yet reached in a run): in the "species" layout,
 # at most this many soundings per run.
 MAX_SPECIES_PER_RUN = 216
+# Written in each run folder when its job starts: the NAME build, met version and fixed settings.
+RUN_RECORD = "run_record.json"
 SAMPLER = REPO / "src" / "name_satellite" / "future" / "sampler.py"
 
 # Release groups share releases within a 0.1° cell of the global grid (D20, with this grid).
@@ -675,13 +678,44 @@ def final_plan(day_folder, site, product, write_tables=True):
     return plan, weights_table(obs, members, n_levels)
 
 
+def name_executable(job_path):
+    """The NAME executable a job script runs (path, as text)."""
+    run_line = next(line for line in Path(job_path).read_text().splitlines()
+                    if line.startswith("time mpirun"))  # fmt: skip
+    return next(word for word in run_line.split() if word.endswith(".exe"))
+
+
+def write_run_record(run_folder, settings):
+    """Write ``run_record.json``: what determines the footprints besides ``Options`` and the plan.
+
+    The executable is identified by its sha256 as well as its path, because a build can be
+    replaced under the same path. ``future.processing`` refuses to put days with different records
+    in one file.
+    """
+    run_folder = Path(run_folder)
+    executable = name_executable(run_folder / "job.sbatch")
+    record = {
+        "name_executable": executable,
+        "name_executable_sha256": hashlib.sha256(Path(executable).read_bytes()).hexdigest(),
+        "met_version": settings.met_version.name,
+        "random_seed": settings.random_seed,
+        "sync_minutes": settings.sync_minutes,
+        "domain_top_m_agl": settings.domain.z_max_m_agl,
+        "min_bl_depth_m": settings.min_bl_depth_m,
+        "mesoscale_motions": settings.mesoscale_motions,
+        "surface_layer_depth_m": settings.surface_layer_depth_m,
+    }
+    (run_folder / RUN_RECORD).write_text(json.dumps(record, indent=2) + "\n")
+
+
 def write_main_input(run_folder):
     """Write a run's release plan, grids and NAME input (what each main job runs first).
 
     A day folder plans its own day; a profiling variant combines the plans of the day folders its
     ``day.json`` names (``batching.combine_release_plans``). The version of this code that wrote
     the input (it runs on LOTUS2 when the job starts, not when the run was prepared) goes in
-    ``code_version.json`` (``run_catalogue.code_version``).
+    ``code_version.json`` (``run_catalogue.code_version``), and the NAME build and fixed settings in
+    ``run_record.json`` (``write_run_record``).
     """
     run_folder = Path(run_folder)
     version = json.dumps(code_version(), indent=2) + "\n"
@@ -706,6 +740,7 @@ def write_main_input(run_folder):
         species.to_csv(run_folder / "species.csv")
     days = [pd.Timestamp(json.loads((f / "day.json").read_text())["day"]) for f in day_folders]
     settings = run_settings(site, run_folder, min(days), max(days), options)
+    write_run_record(run_folder, settings)
     (run_folder / "input.txt").write_text(input_text(plan, boxes, settings, options, weights))
     print(f"{run_folder}: {len(boxes)} release groups, {len(plan)} releases")
     return plan
