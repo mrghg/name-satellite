@@ -50,7 +50,7 @@ import xarray as xr
 
 from name_satellite.future.processing import read_run
 from name_satellite.future.setup import MAX_AGE_HOURS, column_weights, trajectory_time_grid
-from name_satellite.name_output import read_particle_positions
+from name_satellite.name_output import output_file, read_particle_positions
 from name_satellite.processing import software_commit
 from name_satellite.releases import MODELLED_LEVELS
 
@@ -102,7 +102,7 @@ def trajectories_of_run(run_folder, allow_test=False):
     step0 = t0 - intervals_back.astype(int) * interval
 
     # Positions, keyed by source name -> (group, level).
-    positions = read_particle_positions(run_folder / "output" / TRAJECTORY_FILE)
+    positions = read_particle_positions(output_file(run_folder / "output", TRAJECTORY_FILE))
     release_of = plan.set_index("source_name")[["release_group", "level_number"]]
     unknown = set(positions["source_name"]) - set(release_of.index)
     if unknown:

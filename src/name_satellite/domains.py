@@ -138,4 +138,22 @@ EM27_SITES = tuple(
     )
 )
 
-SITES = {site.name: site for site in (GOSAT_BRAZIL, *EM27_SITES)}
+# The whole globe, for the future method's GATES training runs (``future.training``), whose
+# particles have no side boundaries: only the top (20 km agl, D21) is used there. The met-only
+# surface-pressure run uses these bounds (NAME wants a bounded domain under 360 degrees wide). The
+# grid is the future method's 0.1 degree one.
+GLOBAL = Domain(
+    name="GLOBAL",
+    grid=OutputGrid(nx=3600, ny=1800, dx=0.1, dy=0.1, x_min=-179.95, y_min=-89.95),
+    dispersion=DispersionDomain(
+        x_min=-179.9999, x_max=179.9999, y_min=-90.0, y_max=90.0, z_max_m_agl=20000.0
+    ),
+)
+GATES_TRAINING = Site(
+    name="GATES-TRAINING",
+    domain=GLOBAL,
+    lat_bounds=(-90.0, 90.0),
+    lon_bounds=(-180.0, 180.0),
+)
+
+SITES = {site.name: site for site in (GOSAT_BRAZIL, *EM27_SITES, GATES_TRAINING)}

@@ -197,7 +197,8 @@ branch `future-method`).
 - Particles can carry at most 216 species in 8.7.1 (not yet reached; 42 tested).
 - **Threads (27 Nov 2026, same 240 releases, 720 requests).** The particle loop scales almost
   linearly up to 4 threads (1 thread 9,116 s, 2 threads 4,790 s, 4 threads 2,200–2,700 s); the rest
-  of the run (mostly reading met, ~2,700–4,100 s) does not speed up with threads. Allocated
+  of the run (~2,700–4,100 s; mostly work for the output fields, not met reading as first
+  thought: see "The faster build") does not speed up with threads. Allocated
   core-seconds: 1 thread 12,060, 2 threads 14,980, 4 threads 20,000–27,000. Memory ~10.5 GB
   whatever the thread count.
 - **Four identical runs started together** on LOTUS2 did not slow each other down (three took
@@ -205,9 +206,53 @@ branch `future-method`).
   storage is larger than any contention at this scale.
 - Sizing runs from these numbers: `docs/future/run-sizing.md`.
 
+## The faster build (31 Dec 2026, D38)
+The default ACRG build since 31 Dec 2026 gives the same particle records and fields as the one before
+(fields within 3.2 × 10⁻⁶ of each value, the size of the differences between repeats). **Run times
+in the other sections are for the old build unless they say otherwise.**
+- **Most of the old build's time outside the particle loop was not reading met**, as earlier notes
+  assumed, but work for the output fields. The releases of 7 Jan 2013, moved to 21 Jan (944 releases, 1.44 M particles, 258 requests,
+  10-day back-run, 2 threads) spent 12,803 s in the loop and 7,781 s outside it, against 7,501 s and
+  483 s with the new build, which also reads fewer met files (about 670 instead of 1,180).
+- 10-day unbounded back-runs of the same releases, Mk6, all on one node, partly at the same time:
+
+| Run | Requests | Threads | Total (s) | Particle loop (s) | Peak memory |
+|---|---|---|---|---|---|
+| 240 releases (0.37 M particles) | 126 | 1 | 4,940 | 4,581 | 9.9 GB |
+| same | 126 | 2 | 2,932 | 2,642 | 9.9 GB |
+| same | 126 | 4 | 2,930 | 2,002 | 9.9 GB |
+| same, three requests per release | 720 | 2 | 3,091 | 2,609 | 10.0 GB |
+| 944 releases (1.44 M particles) | 258 | 2 | 8,643 (7,984 and 7,987 in earlier runs) | 8,216 | 10.4 GB |
+| same | 258 | 4 | 4,842 | 4,449 | 10.4 GB |
+| same, three requests per release | 2,832 | 2 | 10,981 | 9,339 | 10.8 GB |
+
+- **Field requests now cost little**: about 0.7 s per request per million particles with 2 threads
+  (old build: about 14 s of NAME total with 4). Three requests per release instead of three per
+  sounding took 5% longer with 720 requests and 27-38% with 2,832, with identical particle records
+  and the same column footprints (within 4 × 10⁻⁶ of each field's maximum).
+- Four threads were no faster than two for the small run, and 1.6-1.8× faster for the large one.
+- Short tests, old build to new (total time; peak memory): satellite 12 h, 227 to 166 s, 4.2 GB both;
+  EM27 batch 6 h, 618 to 216 s, 20.5 to 8.1 GB; EM27 hourly output 6 h, 375 to 80 s, 20.5 to 5.8 GB;
+  trajectories 3 h, 1,100 to 669 s, 10.8 to 4.7 GB. The saving over a full EM27 back-run, and the memory
+  of releases spread over the globe, are not yet measured.
+- **Particle noise** (same day, two seeds, about 16,700 particles per sounding): footprint totals
+  differ by 2.8 / 2.0 / 1.7% (rms) on the 0.1° / 0.5° / 2.5° grids. The noise of one run is
+  16 / 11 / 8% in cells at 10-30% of the footprint's peak and 53 / 34 / 26% at 1-3% of it.
+
+## Finer met, releases around the globe (1 Jan 2027, jobs 22657691 and 22657693)
+- 992 releases at 62 places around the globe (1.51 M particles, 2,976 requests, 10 days, 2 threads):
+  Mk8 (17 km) 15,110 s and 19.6 GB, Mk11 (10 km) 16,813 s and 48.9 GB. The particle loop took the same
+  time in both (10,889 and 10,731 s). Sizing: `docs/future/run-sizing.md`.
+- A 1-hour test does not reach the peak memory of such a run (38.5 GB against 48.9 GB, Mk11): it rose
+  over the first ~30 hours of back-run, then stayed level.
+- Every particle (1,511,250 in each run) is recorded once. 0.2-0.3% stopped early, all at the 20 km top;
+  none at the ±179.9999° edge. A domain exactly 360° wide is refused.
+- Output boxes across the dateline (east edge beyond 180°) agree with the global grid as well as
+  others do (0.5° box sums within 1%).
+
 ## Run time varies by node (2 Dec 2026)
 - The same EM27 day (Weybourne, 12 May 2025, 30-day back-run) spent 12,970 s outside the particle
-  loop (mostly met reading) on host1162 and 7,355 s on host1023 with global Mk11 met; with UKV
+  loop (met reading and work for the output fields) on host1162 and 7,355 s on host1023 with global Mk11 met; with UKV
   32,430 s against 8,732 s. host1162 was also the slowest node in the Nov 2026 profiling. Compare
   run times only within one node, or over several runs.
 

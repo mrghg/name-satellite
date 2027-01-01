@@ -73,6 +73,18 @@ def _open_text(path):
     return gzip.open(path, "rt") if path.suffix == ".gz" else open(path)
 
 
+def output_file(folder, name):
+    """Path of one NAME output file, plain or gzipped (the future method's jobs gzip their output).
+
+    Raises:
+        ValueError unless exactly one of ``name`` and ``name.gz`` is in ``folder``.
+    """
+    found = [p for p in (Path(folder) / name, Path(folder) / f"{name}.gz") if p.exists()]
+    if len(found) != 1:
+        raise ValueError(f"{folder}: expected {name} or {name}.gz, found {found}")
+    return found[0]
+
+
 def _read_field_header(path):
     """Read the header of a NAME fields file.
 
@@ -432,7 +444,7 @@ def read_particle_positions(path):
     and puff spreads (not kept) (dev/notes/name-behaviour.md).
 
     Args:
-        path: the file.
+        path: the file, plain text or ``.gz``.
 
     Returns:
         DataFrame: ``source_name``, ``particle_index`` (NAME's per-source number, from 1),
@@ -444,7 +456,7 @@ def read_particle_positions(path):
         ValueError if the heading is missing, a needed column is missing, the height is not in
         m agl, or a line is a puff.
     """
-    with open(path) as f:
+    with _open_text(path) as f:
         heading = next((i for i, line in enumerate(f) if line.lstrip().startswith("Puff?")), None)
     if heading is None:
         raise ValueError(f"{path}: no column-heading line (starting 'Puff?')")

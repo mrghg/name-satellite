@@ -20,8 +20,10 @@ snapped box can be: 125 x 125 and 105 x 105 cells), zero-padded, with the intege
 block's first cell in the global grid of that level (``offset``) and the box's true size
 (``shape``). A file then needs no coordinates per sounding.
 
-Limits: boxes are clipped at the poles; a box crossing the dateline raises an error (not needed
-for South America; to be handled when a site needs it).
+Limits: boxes are clipped at the poles. A box crossing the dateline raises an error unless
+``across_dateline`` is given (``Options.across_dateline``: the global training runs,
+``future.training``). Its east edge is then beyond 180° (e.g. 145° to 197.5°), and its cells past
+the global grid's last column are the grid's first ones (column index modulo the number of columns).
 """
 
 import math
@@ -60,19 +62,22 @@ class Box:
     north: float
 
 
-def snapped_box(lon, lat, half_width_deg):
+def snapped_box(lon, lat, half_width_deg, across_dateline=False):
     """The box lon/lat ± half_width, widened outward to the nearest 2.5° lines (degrees).
 
-    Clipped at ±90° latitude.
+    Clipped at ±90° latitude. With ``across_dateline``, a box crossing ±180° has its west edge in
+    -180° to 180° and its east edge beyond 180°.
 
     Raises:
-        ValueError if the box would cross the dateline (±180°).
+        ValueError if the box would cross the dateline (±180°) and ``across_dateline`` is False.
     """
     west = ORIGIN_LON + math.floor((lon - half_width_deg - ORIGIN_LON) / SNAP_DEG) * SNAP_DEG
     east = ORIGIN_LON + math.ceil((lon + half_width_deg - ORIGIN_LON) / SNAP_DEG) * SNAP_DEG
     south = ORIGIN_LAT + math.floor((lat - half_width_deg - ORIGIN_LAT) / SNAP_DEG) * SNAP_DEG
     north = ORIGIN_LAT + math.ceil((lat + half_width_deg - ORIGIN_LAT) / SNAP_DEG) * SNAP_DEG
-    if west < -180.0 or east > 180.0:
+    if across_dateline and west < -180.0:
+        west, east = west + 360.0, east + 360.0
+    elif not across_dateline and (west < -180.0 or east > 180.0):
         raise ValueError(f"Box around ({lon}, {lat}) crosses the dateline: not supported yet")
     return Box(west, east, max(south, -90.0), min(north, 90.0))
 

@@ -236,7 +236,8 @@ domain needs are kept (2, 5, 6, 9; a reduced definition file is written beside e
 second restore job links the UKV met. The month folder name ends in `_UKV`.
 
 Network runs are batched (D37, `batch_runs.py`): every site and up to 7 days (50 soundings) in one
-NAME run, because met reading dominates a 30-day UKV back-run:
+NAME run, because most of a 30-day UKV back-run's time is spent
+outside the particle loop, whatever the number of soundings (measured with the build before D38):
 
     uv run python -m name_satellite.batch_runs prepare WORK FIRST LAST --gases=ch4 --ukv \
         --bad-met=bad_met.csv

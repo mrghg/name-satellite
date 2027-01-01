@@ -186,7 +186,12 @@ def test_main_job_uses_two_threads_and_memory_by_met_version(tmp_path):
     from name_satellite.met import MET_VERSIONS
 
     by_name = {v.name: v for v in MET_VERSIONS}
-    for name, memory in (("UMG_Mk6PT", "16G"), ("UMG_Mk7PT", "16G"), ("UMG_Mk10PT", "48G")):
+    for name, memory in (
+        ("UMG_Mk6PT", "16G"),
+        ("UMG_Mk7PT", "16G"),
+        ("UMG_Mk8PT", "24G"),
+        ("UMG_Mk10PT", "60G"),
+    ):
         folder = tmp_path / name
         folder.mkdir()
         write_main_job(folder, "test", Options(), by_name[name])

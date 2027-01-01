@@ -42,7 +42,8 @@ Steps 1-7 are those of the main workflow (``prepare``): soundings, the model sur
     per run.
   - ``sources``: one species; three field requests per release, each restricted to it; the
     levels are weighted in ``future.processing``. Gives each level's footprint, but run time
-    grows with particles x field requests in the run, so it is much slower for large runs.
+    grows with particles x field requests in the run: 5% longer for a quarter of a day's
+    releases, 27-38% for a whole day (NAME build of D38).
   Both give the same column footprints (to NAME's output precision; 7 Jan 2013, 42 soundings:
   cells within 3e-6 of each field's maximum). See dev/notes/name-behaviour.md and
   docs/future/run-sizing.md for the timing.
@@ -79,8 +80,9 @@ already-prepared days, each with its job (submit with ``sbatch``); options as li
 Files: as ``prepare`` (``summary.csv``, ``restore_met.sbatch``, ``submit.sh``; per day
 ``obs_*.nc``, ``day.json``, ``surface_pressure/``, ``job.sbatch``; written on LOTUS2:
 ``surface_pressure.csv``, ``release_groups.csv``, ``release_plan.csv``, ``input.txt``,
-``output/``), plus ``grids.csv`` (each release group's boxes) and ``profile.csv``. A profiling
-variant folder (``profile_<name>``) has ``day.json`` naming the day folders it uses.
+``output/``, gzipped when NAME has finished), plus ``grids.csv`` (each release group's boxes) and
+``profile.csv``. A profiling variant folder (``profile_<name>``) has ``day.json`` naming the day
+folders it uses.
 """
 
 import dataclasses
@@ -137,14 +139,25 @@ from name_satellite.surface_pressure import (
 
 MAX_AGE_HOURS = 240
 SYNC_MINUTES = 6
-# 2 threads: met reading does not speed up with threads, and a ~10.5 GB run on 2 cores matches
-# LOTUS2's 8 GB per core, so 2 threads use the least of a node per run (docs/future/run-sizing.md).
+# 2 threads: 4 are no faster for small runs and cost more core-hours for large ones, and a ~10.5 GB
+# run on 2 cores matches LOTUS2's 8 GB per core, so 2 threads use the least of a node per run
+# (docs/future/run-sizing.md).
 THREADS = 2
-# Memory to request for the main NAME job, by met version. Mk6/Mk7 runs peaked at 10.3-10.8 GB.
-# Newer versions have finer grids (Mk8/9: 2.2x the points, Mk10-12: 6x) and are not yet measured:
-# 48 GB until they are (docs/future/run-sizing.md, "Memory and met version").
-JOB_MEMORY = {"UMG_Mk6PT": "16G", "UMG_Mk7PT": "16G"}
-UNMEASURED_JOB_MEMORY = "48G"
+# Memory to request for the main NAME job, by met version. Measured peaks of 10-day runs: Mk6/Mk7
+# 10.3-10.8 GB, Mk8 19.6 GB, Mk11 48.9 GB (the last two with 62 places around the globe). Mk9 has
+# Mk8's grid, and Mk10 and Mk12 have Mk11's (docs/future/run-sizing.md, "Memory and met version").
+JOB_MEMORY = {
+    "UMG_Mk6PT": "16G", "UMG_Mk7PT": "16G",
+    "UMG_Mk8PT": "24G", "UMG_Mk9PT": "24G",
+    "UMG_Mk10PT": "60G", "UMG_Mk11PT": "60G", "UMG_Mk12PT": "60G",
+}  # fmt: skip
+# The met-only surface-pressure run, for places around the globe: peaks 15.0 GB (Mk8) and 33.8 GB
+# (Mk11). Not measured for Mk6/Mk7 with such places; Mk8's grid has 2.2 times as many points.
+SURFACE_PRESSURE_MEMORY = {
+    "UMG_Mk6PT": "12G", "UMG_Mk7PT": "12G",
+    "UMG_Mk8PT": "20G", "UMG_Mk9PT": "20G",
+    "UMG_Mk10PT": "44G", "UMG_Mk11PT": "44G", "UMG_Mk12PT": "44G",
+}  # fmt: skip
 NEAR_SOURCE_HOURS = 1.0  # velocity memory + inhomogeneous turbulence (A01 §1.7.5.5: 30 min-1 h)
 SKEW_HOURS = 0.0
 DEEP_CONVECTION = "New"
@@ -196,6 +209,9 @@ class Options:
     # sync times; see trajectory_time_grid).
     trajectory_particles_per_release: int | None = None
     trajectory_interval_hours: int = 1
+    # Allow output boxes that cross the dateline (``future.grids``); ``future.processing`` can't
+    # read them yet.
+    across_dateline: bool = False
 
 
 # Profiling variants: name -> (days used, options). Each changes one thing from the defaults.
@@ -255,16 +271,17 @@ def run_settings(site, run_folder, first_day, last_day, options):
 # ---------------------------------------------------------------------------------------------
 
 
-def group_boxes(plan):
+def group_boxes(plan, across_dateline=False):
     """One row per release group: its fine and medium boxes (degrees) and NAME grid names.
 
+    across_dateline: allow boxes that cross it (``grids.snapped_box``).
     Groups are numbered 1, 2, ... in plan order (first appearance).
     """
     rows = []
     for number, group in enumerate(dict.fromkeys(plan["release_group"]), 1):
         first = plan[plan["release_group"] == group].iloc[0]
-        fine = snapped_box(first["lon"], first["lat"], FINE.half_width_deg)
-        medium = snapped_box(first["lon"], first["lat"], MEDIUM.half_width_deg)
+        fine = snapped_box(first["lon"], first["lat"], FINE.half_width_deg, across_dateline)
+        medium = snapped_box(first["lon"], first["lat"], MEDIUM.half_width_deg, across_dateline)
         rows.append(
             {"release_group": group, "group_number": number, "fine_grid": f"HGridF{number}",
              "medium_grid": f"HGridM{number}", **{f"fine_{k}": v for k, v in vars(fine).items()},
@@ -732,7 +749,7 @@ def write_main_input(run_folder):
         plan = split_plan(plan, *info["part"])
     weights = pd.concat([w for _, w in planned.values()], ignore_index=True)
     weights = weights[weights["release_group"].isin(set(plan["release_group"]))]
-    boxes = group_boxes(plan)
+    boxes = group_boxes(plan, options.across_dateline)
     plan.to_csv(run_folder / "release_plan.csv", index=False)
     boxes.to_csv(run_folder / "grids.csv", index=False)
     if options.layout == "species":
@@ -759,12 +776,25 @@ def add_sampler(job_path, run_folder, input_path):
     job_path.write_text(job)
 
 
+def add_gzip(job_path, run_folder):
+    """Gzip NAME's output files at the end of a successful job.
+
+    They are text, mostly zeros and padding: a run of 944 releases shrank from 543 to 47 MB. After
+    a failed run they are left as they are. A gzip error fails the job.
+    """
+    job = job_path.read_text()
+    if job.count("\nexit $status\n") != 1:
+        raise ValueError(f"Unexpected job script layout in {job_path}")
+    compress = f"if [ $status -eq 0 ]; then gzip {run_folder / 'output'}/*.txt || status=1; fi"
+    job_path.write_text(job.replace("\nexit $status\n", f"\n{compress}\nexit $status\n"))
+
+
 def write_main_job(run_folder, job_name, options, met_version):
-    """The main job: ``main-input``, then the patched NAME with the sampler beside it.
+    """The main job: ``main-input``, then the patched NAME with the sampler beside it, then gzip.
 
     met_version: the run's ``met.MetVersion`` (sets the memory request, ``JOB_MEMORY``).
     """
-    memory = JOB_MEMORY.get(met_version.name, UNMEASURED_JOB_MEMORY)
+    memory = JOB_MEMORY[met_version.name]
     write = (f"cd {REPO}\n~/.local/bin/uv run --no-sync python -m name_satellite.future.setup "
              f"main-input {run_folder} || exit 1")  # fmt: skip
     qos, time = ("debug", "00:30:00") if options.test else ("high", "24:00:00")
@@ -774,10 +804,11 @@ def write_main_job(run_folder, job_name, options, met_version):
         before_name=write, name_dir=PATCHED_NAME_DIR,
     )  # fmt: skip
     add_sampler(job, run_folder, run_folder / "input.txt")
+    add_gzip(job, run_folder)
 
 
 def prepare_day(product, site, day, month_folder, options):
-    """Observation file, surface-pressure run and main job of one day (as ``prepare``)."""
+    """One day's soundings from its L2 file, and its run (``prepare_run``)."""
     row = {"day": f"{day:%Y-%m-%d}", "status": "", "l2_soundings": 0, "soundings": 0, "sources": 0}
     try:
         l2_path = download_l2(product, day, L2_CACHE)
@@ -793,7 +824,20 @@ def prepare_day(product, site, day, month_folder, options):
         return row
     if row["soundings"] > MAX_SOUNDINGS:
         raise ValueError(f"{day:%Y-%m-%d}: {row['soundings']} soundings > {MAX_SOUNDINGS}")
+    row.update(prepare_run(product, site, day, table, month_folder, options))
+    return row
 
+
+def prepare_run(product, site, day, table, month_folder, options):
+    """Observation file, surface-pressure run and main job of one day's soundings (as ``prepare``).
+
+    Args:
+        table: the soundings to run (``observations.read_l2`` layout).
+        month_folder: the day's run goes in ``month_folder/YYYYMMDD`` (must not exist).
+
+    Returns:
+        dict for ``summary.csv``: status, release groups, sources, met version and met period.
+    """
     run_folder = month_folder / f"{day:%Y%m%d}"
     (run_folder / "output").mkdir(parents=True)
     write_obs_file(table, run_folder / f"obs_{site.name}_{day:%Y%m%d}.nc")
@@ -821,16 +865,16 @@ def prepare_day(product, site, day, month_folder, options):
                                             folder / "output")  # fmt: skip
     (folder / "input.txt").write_text(surface_pressure_input_text(soundings, sp_settings))
     write_job_script(folder / "job.sbatch", folder, folder / "input.txt", threads=1,
-                     qos="debug" if options.test else "standard", time="00:30:00", memory="8G",
+                     qos="debug" if options.test else "standard", time="00:30:00",
+                     memory=SURFACE_PRESSURE_MEMORY[settings.met_version.name],
                      job_name=f"fut_{day:%Y%m%d}_ps")  # fmt: skip
     write_main_job(run_folder, f"fut_{day:%Y%m%d}", options, settings.met_version)
 
     timing = run_timing(plan, settings)
-    row.update(status="prepared", release_groups=members["release_group"].nunique(),
-               sources=len(plan), met_version=settings.met_version.name,
-               met_start=f"{timing['window_start']:%Y-%m-%dT%H:%M}",
-               met_end=f"{plan['release_start'].max():%Y-%m-%dT%H:%M}")  # fmt: skip
-    return row
+    return {"status": "prepared", "release_groups": members["release_group"].nunique(),
+            "sources": len(plan), "met_version": settings.met_version.name,
+            "met_start": f"{timing['window_start']:%Y-%m-%dT%H:%M}",
+            "met_end": f"{plan['release_start'].max():%Y-%m-%dT%H:%M}"}  # fmt: skip
 
 
 def prepare_variant(name, days, changes, month_folder, product, site, base_options):
