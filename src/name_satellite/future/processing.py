@@ -63,6 +63,7 @@ from name_satellite.future.grids import (
 from name_satellite.future.setup import MAX_AGE_HOURS, SYNC_MINUTES, column_weights
 from name_satellite.name_output import (
     drop_repeated_fate_records,
+    output_file,
     read_fields,
     read_name_fate_file,
 )
@@ -116,6 +117,8 @@ def read_run(day_folder, allow_test=False, with_fields=True):
         dropped |= set(ids) - set(members["sounding_id"])
     obs = obs.isel(sounding_id=[i for i, s in enumerate(ids) if s not in dropped])
     boxes = pd.read_csv(day_folder / "grids.csv", dtype={"release_group": str})
+    if (boxes[["fine_east", "medium_east"]] > 180.0).any(axis=None):
+        raise ValueError(f"{day_folder}: boxes across the dateline are not processed yet")
     # Runs made before Options.layout existed used the "sources" layout.
     layout = info["options"].get("layout", "sources")
     species = None
@@ -124,11 +127,11 @@ def read_run(day_folder, allow_test=False, with_fields=True):
         species = species.set_index("sounding_id")["species"]
     fields = {}
     for grid in [*boxes["fine_grid"], *boxes["medium_grid"], "HGridC"] if with_fields else []:
-        files = list((day_folder / "output").glob(f"Fields_{grid}_C1_T1_*.txt"))
+        files = list((day_folder / "output").glob(f"Fields_{grid}_C1_T1_*.txt*"))
         if len(files) != 1:
             raise ValueError(f"{day_folder}: expected one fields file for {grid}, found {files}")
         fields[grid] = read_fields(files[0], label="source" if layout == "sources" else "species")
-    particles, z_units = read_name_fate_file(day_folder / "output" / "Particles_C1.txt")
+    particles, z_units = read_name_fate_file(output_file(day_folder / "output", "Particles_C1.txt"))
     if z_units != "m agl":
         raise ValueError(f"Fate heights in {z_units}, expected m agl")
     # Repeated exit records lie at most one sync step apart (X20).

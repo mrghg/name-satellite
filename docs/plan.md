@@ -188,12 +188,19 @@ import `future`, and the legacy tests keep passing.
   unchanged, sample as good as random; 117 MB of netCDF per day (~1.3 GB per month). Open: met
   along the tracks; output on whole UTC hours instead of hours before the latest release.
 - ◐ Run-cost model and run sizing ([future/run-sizing.md](future/run-sizing.md), D29): threads,
-  read contention and multi-day runs measured on Mk6 (2 threads, ~85 soundings per run).
+  read contention and multi-day runs measured on Mk6; redone for the faster build
+  (D38): 2 threads, 100-200 soundings per run.
 - ☐ **Outstanding: memory and met-reading time on the finer met (Mk8–Mk12).** Not yet measured;
   jobs on these versions request 48 GB meanwhile. A 1-hour debug run on Mk10–12 (and Mk8/9) for
   peak memory, and one full run for the read time; then set `JOB_MEMORY` and the thread count per
   version (run-sizing.md, "Memory and met version").
 - ☐ A planner that groups releases into jobs for the fewest core-hours.
+- ☑ Jobs gzip NAME's output when it has finished (543 to 47 MB for a run of 944 releases);
+  `future.processing` and `future.trajectories` read plain or gzipped files.
+- ◐ GATES training runs (`future.training`, D39): runs for a list of places around the globe,
+  every level kept. ☑ Pilot of two dates (13 Mar 2015, 25 Jun 2024) run 1 Jan 2027: no NAME errors,
+  4.2 h and 4.7 h, 20 GB and 49 GB ([future/run-sizing.md](future/run-sizing.md)).
+  ☐ Processing: write each level's footprint, and read boxes that cross the dateline.
 - ☐ Output options to scope: footprints for upper layers (mass conservation), time-resolved
   footprints.
 - ◐ Simulated mole fractions, legacy vs improved vs future (2026-12-04):
@@ -234,7 +241,7 @@ import `future`, and the legacy tests keep passing.
   the dense days; with Mk12 global met from the network pilot (below).
 - ☑ Column species (D33): one species per sounding and gas, written, tested and used for every EM27 run since; 12 May 2025 at
   Weybourne matches the per-release runs to text precision with global and UKV met; particle
-  loop 14% (global) and 52% (UKV) shorter; met reading dominates EM27 runs.
+  loop 14% (global) and 52% (UKV) shorter; the time outside the loop dominates EM27 runs.
 - ◐ UKV (D32) on 12 May 2025 (per-release global and UKV runs: campaign
   `EM27-WEY_20250512_ukv-global-per-release-2026-12-02`): runs cleanly on stock NAME; 2 h 54 min and 20.6 GB (species), about
   the global run's cost on the same node. Totals within -6 to +14% of global met, near-site
@@ -254,7 +261,7 @@ import `future`, and the legacy tests keep passing.
   - ◐ Pilot (campaign `EM27-network-pilot-2026-12-18`, five days: UKV in Mk12, just after the
     Mk11/Mk12 changeover, two instruments at Leicester, Belfast, a one-sounding day): four ran
     cleanly (5.5-9.7 h on 4 threads; peak memory 19.5-19.8 GB with Mk11 and Mk12; particle loop
-    15-48 min, the rest met reading, ~330 GB read per run, so cost hardly depends on the number of
+    15-48 min, the rest outside it, ~330 GB of met read per run, so cost hardly depends on the number of
     soundings). UCL 30 Jan 2026 stopped on a truncated UKV archive file (D35); archive scan under way.
   - ◐ Skip days whose back-run needs missing or damaged met (D35): `batch_runs prepare
     --bad-met`; the list comes from the archive scan (`met_archive_check_20261219` on scratch).

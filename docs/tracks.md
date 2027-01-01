@@ -108,6 +108,7 @@ choices are `future.Options` fields, not switches in shared code.
 
 ```bash
 uv run python -m name_satellite.future.setup PRODUCT SITE YYYY-MM WORK [--days=...]
+uv run python -m name_satellite.future.training PLACES.csv WORK YYYY-MM-DD[,...]   # GATES samples
 bash WORK/<month>/submit.sh
 uv run python -m name_satellite.future.processing WORK/<month> OUT [--days=...]
 ```

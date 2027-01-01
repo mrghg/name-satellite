@@ -8,8 +8,9 @@ Where this sits (see docs/workflow.md)
     run  ->  ``legacy_layout`` per site and month (``processing.read_day`` takes each day's part
     of its batch's output)
 
-Why: a 30-day UKV back-run spends most of its time reading met (~330 GB per run, whatever the
-number of soundings; dev/notes/name-behaviour.md), so one run per site-day reads the same met
+Why: a 30-day UKV back-run spends most of its time outside the particle loop and reads ~330 GB of
+met, whatever the number of soundings (measured with the NAME build before D38;
+dev/notes/name-behaviour.md), so one run per site-day reads the same met
 again and again. A batch holds every site's soundings over up to ``max_days`` consecutive days, so
 its met window is 30 days plus the batch's span, read once. Each particle still travels at most
 30 days (``RunSettings.integration`` "all_releases"), so the footprints are those of one run per

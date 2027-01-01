@@ -679,3 +679,37 @@ campaigns:
   cited_in:
   - docs/future/trajectories.md
   - dev/notes/name-behaviour.md
+- id: gates-training-pilot-2026-12-31
+  project: name-satellite-future
+  title: 'GATES training samples, pilot: 13 March 2015 and 25 June 2024, 62 places around the globe, all
+    16 levels'
+  purpose: 'First two dates of the training set for a global GATES (D39): tests places spread around the
+    globe, output boxes across the dateline, and the run time and memory with 17 km and 10 km met. Both
+    dates belong to the training set.'
+  status: complete
+  prepared: '2026-12-31'
+  code:
+    commit: ebb2980bd9528d7c69c34da339c861ab60d01308
+    note: 'Run with ebb2980 plus uncommitted changes (branch faster-name-build; each run folder has code_version.json).
+      Runs made with future.training from candidate_places_by_area.csv. Jobs 22657690-22657693, 1 Jan
+      2027: no NAME errors, every particle recorded once.'
+  config:
+    method: future method, sources layout (every level kept), boxes across the dateline allowed
+    met: UMG_Mk8PT (13 Mar 2015), UMG_Mk11PT (25 Jun 2024)
+    name_build: NAME 8.7.1, patched, faster build (D38)
+    options:
+      threads: 2
+      max_age_hours: 240
+      deep_convection: New
+      near_source_hours: 1.0
+      output_grids: nested
+  outputs:
+  - candidate_places_by_area.csv
+  - runs/20150313
+  - runs/20240625
+  raw: runs/ here is a full copy of /work/scratch-pw5/mattrigby/name-satellite/gates_pilot_20261231/ (not
+    yet processed into footprint files)
+  raw_status: in-campaign-folder
+  cited_in:
+  - docs/future/run-sizing.md
+  - docs/decisions.md

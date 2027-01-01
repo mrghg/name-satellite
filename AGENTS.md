@@ -95,8 +95,9 @@ commit `docs/run-catalogue.yaml` and `docs/runs.md` (generated: never edit them 
 - NAME GWS: `/gws/ssde/j25a/name` (executables and UM met archive; group `gws_name`). Use
   absolute paths: `~/name`, `~/acrg` are personal symlinks some users have, not something to rely
   on.
-- Patched NAME 8.7.1 (X20): `/gws/ssde/j25b/acrg/mattrigby/NAME-8.7.1-fateid`, group `gws_name`
-  only. Its patch is recorded in a local git repository there; never copy it into this repo.
+- Patched NAME 8.7.1 (X20, D38): `/gws/ssde/j25b/acrg/mattrigby/NAME-8.7.1-fateid-fast` (runs before
+  31 Dec 2026: `NAME-8.7.1-fateid`), group `gws_name` only. Its patch is recorded in a local git
+  repository there; never copy it into this repo.
 - ACRG GWS: `/gws/ssde/j25b/acrg` (each user's folder `/gws/ssde/j25b/acrg/$USER`)
 - EM27/SUN data (GEMINI-UK): `/gws/ssde/j25b/geminiuk/netcdf_data_v4/<site>/` (group
   `gws_geminiuk`). `em27.EM27_ROOT` reads a byte-identical copy in `/gws/ssde/j25b/acrg/ihayward/EM27`

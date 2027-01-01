@@ -1,127 +1,116 @@
-# Sizing future-method runs (draft, 28 Nov 2026)
+# Sizing future-method runs (draft, 31 Dec 2026)
 
-How many soundings to put in one NAME run, for the fewest core-hours. Built from the January and
-August 2013 test runs (10-day back-runs, mostly 4 threads, `future-method` set-up); good to about ±25%,
-to be refined as more runs are made. The NAME behaviour behind it is in
-`dev/notes/name-behaviour.md` ("Run time and field requests").
+How many soundings to put in one NAME run, for the fewest core-hours. Redone for the faster NAME
+build that is the default since 31 Dec 2026 (D38); the 28 Nov version, for the build before it, is in
+this file's git history. Based on seven 10-day back-runs of one January day with Mk6 met: good to
+about ±15% for runs like those. Newer met, with releases spread over the globe, is at the end. The NAME behaviour behind it is in `dev/notes/name-behaviour.md` ("The faster build").
+
+## The runs
+
+GOSAT-BRAZIL soundings of 7 Jan 2013, released 14 days later (21 Jan) because that met was at hand:
+the whole day (86 soundings, 59 release groups, 944 releases, 1.44 M particles) and part 4 of it
+(42 soundings, 15 release groups, 240 releases, 0.37 M particles). All on one node (host1068), partly at the
+same time. No NAME errors in any.
+
+| Run | Layout | Requests | Threads | NAME total (s) | Particle loop (s) | Peak memory |
+|---|---|---|---|---|---|---|
+| part 4 | species | 126 | 1 | 4,940 | 4,581 | 9.9 GB |
+| part 4 | species | 126 | 2 | 2,932 | 2,642 | 9.9 GB |
+| part 4 | species | 126 | 4 | 2,930 | 2,002 | 9.9 GB |
+| part 4 | sources | 720 | 2 | 3,091 | 2,609 | 10.0 GB |
+| whole day | species | 258 | 2 | 8,643 | 8,216 | 10.4 GB |
+| whole day | species | 258 | 4 | 4,842 | 4,449 | 10.4 GB |
+| whole day | sources | 2,832 | 2 | 10,981 | 9,339 | 10.8 GB |
+
+The whole day with 2 threads had taken 7,984 and 7,987 s in earlier runs (two seeds), so identical
+runs differ by about 8%. The build before D38 took 20,584 s for it.
 
 ## What a run costs
 
-NAME's run time, 4 threads, 10-day back-runs:
+NAME's run time, 2 threads, 10-day back-runs:
 
     T ≈ F + a·P + k·P·N
 
 | Term | Value | What it is |
 |---|---|---|
-| F | 3,000–4,500 s per run (take 3,500) | Reading the met: ~134 GB for 11 days of global UM met, Mk6 and Mk7 alike. Varies with read speed (4–14 GB/min); slower when several runs read at once. |
-| a·P | a ≈ 4,400 s per million particles | Moving the particles. P = particles released in the run. |
-| k·P·N | k ≈ 7 s per field request per million particles | Measured: run time grows with particles × field requests in the run, whichever source or species each request is for. N = field requests in the run. |
+| F | 1,150 s per run | Fixed cost, whatever is released. |
+| a·P | a ≈ 4,800 s per million particles | Moving the particles. P = particles released in the run. |
+| k·P·N | k ≈ 0.7 s per field request per million particles | N = field requests in the run. With the build before, about 14 s (4 threads, NAME total). |
 
-The terms come from: the 30 January days (one run each), 7 January split into four runs, the
-same 240 releases with 720 and with 126 field requests (particle loop 3,444 s and 1,942 s), and
-two August (Mk7) runs. For one run per January day the formula gives 83 h of NAME time; the runs
-took 74 h.
+This gives the four 2-thread runs to within 4%. It has three terms fitted to four runs, so treat it as
+a summary of them, not as a test.
 
 ## Layouts
 
-* **species** (the default from 27 Nov 2026, D28): one species per sounding, three field
-  requests per sounding (0.1° box, 0.5° box, global 2.5° grid). N = 3 × soundings.
-* **sources** (used for the January 2013 month): three requests per release, 16 releases per
-  release group. N = 3 × releases, so 6–11× larger; the k·P·N term then dominates big runs
-  (about 70% of a 944-release run).
+* **species** (the default, D28): one species per sounding, three field requests per sounding
+  (0.1° box, 0.5° box, global 2.5° grid). N = 3 × soundings.
+* **sources**: three requests per release, 16 releases per release group, so each level's footprint
+  is kept. N = 3 × releases, so 6-11× larger.
 
-Both give the same column footprints (7 Jan 2013 part 4, 42 soundings: within 3 × 10⁻⁶ of each
-field's maximum, end positions identical).
+Both give the same column footprints: for the whole day, the levels weighted and summed match the
+species run within 4 × 10⁻⁶ of each field's maximum, and the particle records are identical.
 
-## What the profiling runs showed (27 Nov 2026)
+**Keeping every level is no longer very expensive.** It cost 5% more for part 4 and 27% more for the
+whole day (38% against the earlier, faster repeats), with the same memory and about three times the
+output text (659 MB against 228 MB). With the build before it cost 58% more for part 4 (4 threads).
 
-All on 7 Jan 2013 part 1 (240 releases, 0.37 M particles, 720 requests, sources layout) unless
-stated. "Rest" is NAME's total minus the particle loop: mostly reading met.
+## Threads
 
-| Run | Threads | NAME total (s) | Particle loop (s) | Rest (s) | Allocated core-s |
-|---|---|---|---|---|---|
-| alone, twice | 4 | 5,564; 6,794 | 2,571; 2,683 | 2,993; 4,111 | 22,000–27,000 |
-| four started together | 4 | 5,012 ×3; 6,758 | 2,208–2,633 | 2,729–4,125 | 20,000–27,000 |
-| 2 threads | 2 | 7,488 | 4,790 | 2,698 | 14,980 |
-| 1 thread | 1 | 12,055 | 9,116 | 2,939 | 12,060 |
-| global grid only (240 requests) | 4 | 3,098 | 1,551 | 1,547 | 12,400 |
-| 3–5 Jan as two runs (256, 272 releases; met for 13 days) | 4 | 7,714; 8,355 | 3,446; 3,466 | 4,268; 4,889 | 31,000–33,000 |
+A LOTUS2 `standard` node has 192 cores and 1.54 TB: about **8 GB per core**. A job takes its cores
+*or* its memory, whichever is the larger share of the node, so count its cost as core-equivalents =
+max(threads, memory requested / 8 GB), times its run time. Mk6/Mk7 runs request 16 GB:
 
-* **Threads:** the particle loop scales almost linearly (4 threads 3.7× faster than 1; 8 threads
-  only 1.45× faster than 4, from an earlier test), but reading the met does not speed up at all.
-  So **one thread costs about 40–50% fewer core-hours** than four for the same run. The 1-thread
-  job kept its core busy 87% of the time; the 4-thread jobs 78%.
-* **Contention:** four runs reading met at once were no slower than one alone. The spread of the
-  "rest" (2,700–4,100 s for identical runs) is the storage or the node, not each other: the one
-  slow run of the four was on the node where the 2-thread and 3–5 Jan runs also ran.
-* **Multi-day runs:** a run spanning 3 days spent 4,300–4,900 s outside the loop against
-  2,700–4,100 s for one day: roughly the expected ~10% more per extra day of met.
-* **Global grid only:** cutting 720 requests to 240 saved 1,020 s of loop: k ≈ 5 s per request per
-  million particles here, and a ≈ 3,000 s per million particles. Both are within the run-to-run
-  spread of the earlier fit (the four parts of 7 Jan, with the same particles and requests, took
-  2,150–3,700 s in the loop). Its "rest" was unusually short (1,547 s), with the same met: read
-  speed varies by more than the requests' share of it.
-* **Memory:** 10.3–10.8 GB in every run (any thread count, up to 42 species).
-
-## What a run occupies on a node
-
-A LOTUS2 `standard` node has 192 cores and 1.54 TB: about **8 GB per core**. A job takes its
-cores *or* its memory, whichever is the larger share of the node, so count its cost as
-core-equivalents = max(threads, memory requested / 8 GB), times its run time. Our Mk6/Mk7 runs
-peak at ~10.5 GB (16 GB requested):
-
-| Threads | Core-equivalents | 7 Jan part 1 (s) | Cost (core-equivalent-s) |
+| Threads | Core-equivalents | Part 4: cost (core-equivalent-s) | Whole day: cost |
 |---|---|---|---|
-| 1 | 2 (memory) | 12,055 | 24,100 |
-| **2** | **2** | 7,488 | **15,000** |
-| 4 | 4 | 5,000–6,800 | 20,000–27,000 |
+| 1 | 2 (memory) | 9,900 | not run |
+| **2** | **2** | **5,900** | **16,000-17,300** |
+| 4 | 4 | 11,700 | 19,400 |
 
-One thread looks cheapest in cores alone, but a node full of 1-thread, 16 GB jobs runs out of
-memory with half its cores idle. **Two threads match the node's ratio of memory to cores**, so
-nothing is stranded whatever gap the job fills, and they are the default (`THREADS = 2`). (If
-LOTUS2's fair-share counts cores only, 1 thread would look cheaper on the account while taking more
-of the cluster.)
+**Two threads are still best** and stay the default (`THREADS = 2`, D29). Four are worth it only
+when a large run is needed quickly: 1.6-1.8× faster for the whole day, no faster for part 4.
 
-## Best run size (species layout, 2 threads)
+## Best run size (2 threads)
 
-With S soundings in a run, p particles per sounding (January 2013: p ≈ 12,800) and c
-core-equivalents, the cost per sounding is c·F/S + c·a_c·p + 3·c·k_c·p·S, where a_c and k_c are the
-values with that many threads (with 2 threads, about 1.9× faster than 1: c·a_c ≈ 14,700 s and
-c·k_c ≈ 23 s per million particles, with F ≈ 3,200 s). It is smallest at
+With p million particles per sounding, the cost per sounding is F/S + a·p + 3·k·p·S (species layout),
+which is smallest at S* = √(F / (3·k·p)):
 
-    S* = √(c·F / (3·c·k_c·p))   ≈ 85 soundings with 2 threads (≈ 120 with 4)
+| Layout | Particles | Smallest cost at | Cost there | Within 5% of it |
+|---|---|---|---|---|
+| species | 16,700 per sounding (this day) | ~180 soundings | 93 s per sounding | ~85 soundings and more |
+| sources | 24,400 per release group of 16 levels | ~600 releases (~37 groups) | 178 s per group | ~350-1,000 releases (~22-64 groups) |
 
-and flat around it (half or twice S* costs about 13% more). The best 2-thread run costs ~340
-core-equivalent-s per sounding, against ~410 with 4 threads and ~560 with 1: about 120
-core-equivalent-hours for January 2013's ~1,300 soundings. So:
+(Run time in seconds; multiply by 2 for core-seconds.) So:
 
-* **Aim for about 50–150 soundings per run (best ~85)**, taken in time order (neighbouring soundings
-  share met and release groups). For January 2013 that is two consecutive days per run. An
-  85-sounding run takes about 4–5 h.
-* **Combine consecutive days that are small; split days with more than ~150 soundings.**
-* Use 4 threads only when a result is needed quickly.
-* Limits per run: at most 216 soundings (species particles can carry; not yet reached), 3,000
-  field requests, 7 M particles (`MAX_PARTICLES`), 24 h on the `high` queue.
+* **species: 100-200 soundings per run**, taken in time order (neighbouring soundings share met and
+  release groups). The curve is flat: 85, the earlier advice, costs about 4% more than the best. A run of
+  200 such soundings should take about 5 h.
+* **sources: 20-60 release groups per run.** A run of 62 (2,976 requests, just under NAME's limit)
+  should take about 3.2 h.
+* Combine consecutive small days: each extra day adds a day of met, not measured for this build.
+* Limits per run: 216 soundings (species particles can carry; not yet reached), 3,000 field requests,
+  7 M particles (`MAX_PARTICLES`), 24 h on the `high` queue.
 
-These numbers are good to about ±25%; the 2-thread figure is one run. Refine them from the first
-production months (in particular in the species layout, so far measured only with 4 threads).
+## Memory and met version
 
-## Memory and met version (outstanding: not yet measured beyond Mk7)
+Later met versions have finer grids. Measured by the two GATES pilot runs (1 Jan 2027, jobs 22657693
+and 22657691): each 62 places around the globe, 992 releases, 1.51 M particles, 2,976 requests,
+10-day back-run, 2 threads. Neither had NAME errors.
 
-Peak memory is mostly met (an unbounded run holds global met: +5.6 GB over a bounded one, see the
-`name-jasmin` skill), plus the output grids. Mk6 and Mk7 have the same grid, so the same memory.
-Later versions are finer (first file of each version, 28 Nov 2026):
+| Version | Grid (whole globe) | Points vs Mk6 | Peak memory | NAME total | Particle loop | Requested |
+|---|---|---|---|---|---|---|
+| Mk6, Mk7 | 1024 × 769 (~25 km) | 1× | 10.8 GB (whole day, sources, above) | 11,600 s (from the formula above) | | 16 GB |
+| Mk8, Mk9 | 1536 × 1152 (~17 km) | 2.2× | 19.6 GB (13 Mar 2015, Mk8) | 15,110 s | 10,889 s | 24 GB |
+| Mk10–Mk12 | 2560 × 1920 (~10 km) | 6.0× | 48.9 GB (25 Jun 2024, Mk11) | 16,813 s | 10,731 s | 60 GB |
 
-| Version | Grid (whole globe) | Points vs Mk6 | One met time, as stored |
-|---|---|---|---|
-| Mk6, Mk7 | 1024 × 769 (~25 km) | 1× | 1.6 GB |
-| Mk8, Mk9 | 1536 × 1152 (~17 km) | 2.2× | 3.6 GB |
-| Mk10–Mk12 | 2560 × 1920 (~10 km) | 6.0× | 2.4 GB (packed) |
-
-NAME holds the fields unpacked, so memory should follow the grid points, not the file sizes. If
-the ~6–9 GB of met in today's ~10.5 GB scales with the points: **Mk8/9 roughly 17–25 GB, Mk10–12
-roughly 40–60 GB**. Met reading (F) will also grow, by 1.5–2× in bytes read and more if unpacking
-costs time. Both change the sizing: with ~20 GB the node ratio is met by 2–3 threads, with ~50 GB by
-about 6, and a larger F favours larger runs. Until measured, jobs on these versions request 48 GB
-(`JOB_MEMORY`); a 1-hour test run on each grid would measure the memory (it is reached at the
-start), and a full run the read time.
+* **Finer met makes a run 1.3× (Mk8) and 1.45× (Mk11) longer** than the formula gives for Mk6. One
+  run each, on different nodes, and identical runs can differ by 8% or more.
+* **A 1-hour test underestimates the memory of these runs**: 38.5 GB against 48.9 GB with Mk11. Memory kept rising
+  for the first ~30 hours of back-run, then stayed level.
+* **With the 10 km met a job takes 7.5 cores' worth of memory** (60 GB at 8 GB per core) but uses 2
+  threads. Four to seven threads would take no more of the node, so they should be cheaper per run
+  by that measure. Not tested.
+* The met-only surface-pressure run takes 5-6 minutes but nearly as much memory when the places are
+  spread over the globe: 15.0 GB (Mk8) and 33.8 GB (Mk11).
+* **Output:** 46 MB per run, gzipped.
+* **Unzipped met per 10-day run:** Mk6/Mk7 about 145 GB (from the sizes stored in the gzipped files),
+  Mk8/Mk9 323 GB. Scratch counted 25% more than the file sizes for the Mk8 run (377 GiB for 301 GiB).

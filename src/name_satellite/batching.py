@@ -6,8 +6,9 @@ Two uses:
   ``prepare`` (one NAME run per day). Tested in stage 2 (1-7 Jan 2013), where it saved little
   compute, because particle work dominates those runs.
 * Ground-based column sites (EM27, D37; ``assign_batches``, ``combine_column_days``, used by
-  ``batch_runs``): several sites and up to a week of days in one run. Here met reading dominates
-  (~330 GB and most of the run time per 30-day UKV back-run, whatever the number of soundings),
+  ``batch_runs``): several sites and up to a week of days in one run. Here most of the
+  run time is outside the particle loop, whatever the number of soundings (30-day UKV back-runs,
+  ~330 GB of met read per run; measured with the NAME build before D38),
   so one run for a week of all sites reads the met once instead of once per site-day. Each day
   keeps its own folder; in it, the release plan and species names are the batch's, so processing
   reads the batch's output and keeps that day's part (``processing.read_day``).
