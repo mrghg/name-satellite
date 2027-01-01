@@ -114,6 +114,14 @@ def test_run_with_name_errors_is_a_problem(tmp_path):
     assert "particle lost" in run_problems(tmp_path)[0]
 
 
+def test_particle_file_may_be_gzipped_but_not_missing(tmp_path):
+    (tmp_path / "output").mkdir()
+    (tmp_path / "inputError.txt").write_text("")
+    assert "did NAME finish?" in run_problems(tmp_path)[0]
+    (tmp_path / "output" / "Particles_C1.txt.gz").write_bytes(b"records")
+    assert run_problems(tmp_path) == []
+
+
 # --- settings ----------------------------------------------------------------------------------
 
 

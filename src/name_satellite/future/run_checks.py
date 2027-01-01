@@ -71,7 +71,8 @@ def run_problems(run_folder):
     elif error_file.stat().st_size > 0:
         first_line = error_file.read_text(errors="replace").strip().split("\n")[0]
         problems.append(f"{run_folder.name}: NAME reported errors in {ERROR_FILE}: {first_line}")
-    if not (run_folder / PARTICLE_FILE).exists():
+    particle_file = run_folder / PARTICLE_FILE  # the jobs may gzip it after a successful run
+    if not (particle_file.exists() or Path(f"{particle_file}.gz").exists()):
         problems.append(f"{run_folder.name}: no {PARTICLE_FILE} (did NAME finish?)")
     return problems
 
