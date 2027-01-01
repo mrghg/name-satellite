@@ -113,7 +113,7 @@ uv run python -m name_satellite.future.processing WORK/<month> OUT [--days=...]
 ```
 
 Method and status: [future/scoping.md](future/scoping.md); file: [future/file-format.md](future/file-format.md);
-run cost: [future/run-sizing.md](future/run-sizing.md); optional particle trajectories:
+checks made before a file is written: the same page; run cost: [future/run-sizing.md](future/run-sizing.md); optional particle trajectories:
 [future/trajectories.md](future/trajectories.md); viewing a month: `notebooks/future_footprints.ipynb`.
 
 ## Built on the footprints

@@ -233,3 +233,30 @@ def test_restore_met_files(tmp_path):
         restore_met_files(version, ["MO1.pp"], met, archive=archive)
     with pytest.raises(FileNotFoundError):
         restore_met_files(version, ["MO3.pp"], met, archive=archive)
+
+
+def test_two_restore_jobs_in_one_folder_do_not_disturb_each_other(tmp_path, monkeypatch):
+    """Another job finishes a file while this one is decompressing it: the finished one stays."""
+    import gzip
+    import shutil
+
+    from name_satellite.met import MetVersion, restore_met_files
+
+    archive, met = tmp_path / "archive", tmp_path / "met"
+    (archive / "Global" / "X").mkdir(parents=True)
+    met.mkdir()
+    with gzip.open(archive / "Global" / "X" / "MO1.pp.gz", "wb") as f:
+        f.write(b"zipped met")
+    version = MetVersion("X", "2000-01-01", None, "2000-01-01", "d.txt", "u.txt", "Global/X")
+    (met / "MO1.pp.other-host.123.partial").write_bytes(b"zip")  # the other job's, unfinished
+    copy = shutil.copyfileobj
+
+    def copy_while_the_other_job_finishes(*args, **kwargs):
+        copy(*args, **kwargs)
+        (met / "MO1.pp").write_bytes(b"ZIPPED MET")  # same size, distinguishable here
+
+    monkeypatch.setattr(shutil, "copyfileobj", copy_while_the_other_job_finishes)
+    counts = restore_met_files(version, ["MO1.pp"], met, archive=archive)
+    assert counts == {"restored": 0, "linked": 0, "already_present": 1}
+    assert (met / "MO1.pp").read_bytes() == b"ZIPPED MET"
+    assert [p.name for p in met.glob("*.partial")] == ["MO1.pp.other-host.123.partial"]

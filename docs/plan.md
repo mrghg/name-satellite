@@ -181,6 +181,11 @@ it (no switches in shared code; its choices are `future.Options` fields), shared
 import `future`, and the legacy tests keep passing.
 - ☑ January 2013 month (10-day runs, nested grids, end positions); reader and notebook.
 - ☑ One species per sounding (D28): same footprints, 6–11× fewer field requests.
+- ☑ Safeguards before a large set of runs (31 Dec 2026, after an outside review of this track):
+  every particle and every prepared day accounted for, settings compared between days and written in
+  the file, particle ends kept beside the footprints ([future/file-format.md](future/file-format.md);
+  `future/run_checks.py`, `particle_ends.py`, `write_netcdf.py`). Met restores of two campaigns can
+  share a folder (`met.restore_met_files`).
 - ◐ Optional particle trajectories ([future/trajectories.md](future/trajectories.md)): hourly
   positions of the first *k* particles of every release, one netCDF file per month beside the
   footprints (`future.trajectories`). First whole day done (7 Jan 2013, *k* = 63, campaign

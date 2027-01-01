@@ -59,8 +59,10 @@ instead shortened back-runs by hand near changeovers and stopped at Mk10.
 - **Restore everything a batch of runs needs in one job before any NAME run starts.** Several
   NAME jobs restoring into one folder at once read half-written files: "ERROR: in reading met
   data ... Particles and/or puffs are being lost" in `<input>Error.txt`, exit code still 0.
-  Safe pattern: decompress to `<name>.partial`, then rename; keep files already present only if
-  their size matches.
+  Safe pattern: decompress to a temporary name unique to the job (host and process number), then
+  give it the final name only if that does not exist yet (a hard link does this); keep files already
+  present only if their size matches. With one shared `<name>.partial`, two restore jobs in the
+  same folder would write into the same temporary file.
 - One shared met folder per version in scratch serves all runs; set `Delete Met? = No` (Yes
   deletes working copies after reading). Never point the met folder at the archive itself
   (A01 §1.6.2).

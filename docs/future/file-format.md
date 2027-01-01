@@ -1,7 +1,9 @@
 # Future method: footprint file format (draft)
 
 One netCDF-4 file per month, written by `name_satellite.future.processing`
-(`<SITE>_<PRODUCT>_<YYYYMM>_future.nc`). Code: `src/name_satellite/future/`; see `scoping.md` for the method.
+(`<SITE>_<PRODUCT>_<YYYYMM>_future.nc`), with the particle ends in a second file beside it
+("Particle ends" below). A file holding only some of the month's days has `_subset-<days>` in its
+name. Code: `src/name_satellite/future/`; see `scoping.md` for the method.
 Everything here is a draft for the group to test in the inversion code.
 
 ## Grids
@@ -56,3 +58,58 @@ the level's footprint (one per sounding, D26). Using them:
 
 Storage: float32 rounded to 10 significant bits (BitRound, unbiased, 0.05% relative precision),
 zlib 4 + shuffle, one sounding per chunk.
+
+## Checks before a file is written
+
+`future.processing` stops, naming the day, if:
+
+- NAME's error file is missing or not empty, or its particle file is missing;
+- a release lacks a particle: the number of end records is compared with the number released
+  (exactly for the rates used so far: 1,801 at 30/s, 600 at 10/s, 181 at 3/s, all for 60 s);
+- a fate code, end position or travel time is not possible;
+- a day that was prepared has no finished run (choose the others with `--days` for a subset file);
+- two days were run with different settings, NAME builds or met versions, or share a sounding ID.
+
+Each file is written under a temporary name, read back, compared and then renamed. An existing file
+is never overwritten.
+
+## Global attributes
+
+| Attribute | Meaning |
+|---|---|
+| `file_format_version` | version of this layout (see "Versions") |
+| `complete_month`, `days`, `days_without_runs` | whether every day of the month is accounted for; the days in the file; the days with nothing to run, and why |
+| `product`, `site`, `max_age_hours`, `deep_convection`, `near_source_hours`, `skew_hours`, `output_grids`, `release_layout`, `release_seconds`, `particles_per_second_by_level` | how the soundings were released and followed |
+| `name_executable`, `name_executable_sha256` | the NAME build |
+| `met_version`, `random_seed`, `sync_minutes`, `domain_top_m_agl`, `min_bl_depth_m`, `mesoscale_motions`, `surface_layer_depth_m` | the other NAME settings |
+| `code_prepared_runs`, `code_wrote_name_input`, `software_commit` | name-satellite commits that prepared the runs, wrote the NAME input and processed the output (`+changes`, `-dirty`: with uncommitted changes) |
+| `decisions_applied`, `options` | entries of `docs/decisions.md`; the first day's `future.Options` in full |
+
+The NAME build and settings come from `run_record.json`, written in each run folder when its job
+starts. Runs made before 31 Dec 2026 have none, so their files say "not recorded" there.
+
+## Particle ends
+
+`<month>_particle_ends.nc` holds the end record of every particle, so that the background can be
+worked out differently (other bins, chemical loss, each top exit at its own time) after the raw NAME
+output has been deleted from scratch. Same global attributes. About 9 MB for the largest day of
+January 2013 (1.44 million particles).
+
+| Variable | Dimension | Units | Meaning |
+|---|---|---|---|
+| `release_group`, `release_level`, `release_time` | release | | the release: its group (as in the footprint file), modelled level (from 1) and start |
+| `particles_released` | release | 1 | particles released |
+| `release_index` | particle | 1 | the particle's release: position along `release`, from 0 |
+| `particle_number` | particle | 1 | the particle's number within its release, from 1 |
+| `end_lon`, `end_lat` | particle | degrees | where it stopped (to 0.001°) |
+| `end_height` | particle | m | height above the model ground (to 1 m) |
+| `travel_time` | particle | s | time travelled (to 1 s) |
+| `fate_code` | particle | 1 | 8 = left through the top, 16 = reached the maximum travel time, 24 = both |
+
+A sounding's particles are those of its `release_group`; each one from level *j* counts
+`column_weight[j] / particles_released` of that release.
+
+## Versions
+
+- **0.2** (31 Dec 2026): global attributes and the particle-end file added. Variables as 0.1.
+- **0.1**: the January 2013 file; no `file_format_version` attribute.

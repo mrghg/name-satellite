@@ -375,11 +375,13 @@ def restore_met_files(version, file_names, met_folder, archive=MET_ARCHIVE):
     This replaces NAME's on-demand restore for batch runs: several NAME jobs restoring into the
     same folder at once read half-written files and lost particles (docs/jasmin.md). Here:
 
-    * a gzipped archive file is decompressed to "<name>.partial" and then renamed, so a file
-      under its final name is always complete;
+    * a gzipped archive file is decompressed under a temporary name of this process's own
+      ("<name>.<host>.<process>.partial") and only then given its final name, so a file under its
+      final name is always complete, also when two restore jobs work in the same folder;
     * an uncompressed archive file is linked, not copied (as the NAME team's restore script);
     * a file already present is kept if its size matches the archive, otherwise an error is
-      raised (it is never silently overwritten).
+      raised (it is never silently overwritten). That includes a file another restore job
+      finished while this one was decompressing it: a NAME run may already be reading it.
 
     Args:
         version: ``MetVersion``.
@@ -397,6 +399,12 @@ def restore_met_files(version, file_names, met_folder, archive=MET_ARCHIVE):
     import gzip
     import os
     import shutil
+    import socket
+
+    def check_size(target, expected):
+        # gzip records the uncompressed size modulo 2**32.
+        if target.stat().st_size % 2**32 != expected % 2**32:
+            raise ValueError(f"{target} exists but its size differs from the archive")
 
     folder = Path(met_folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -413,18 +421,28 @@ def restore_met_files(version, file_names, met_folder, archive=MET_ARCHIVE):
             raise FileNotFoundError(f"{name} is not in {plain.parent}")
 
         if target.exists():
-            if target.stat().st_size % 2**32 != expected % 2**32:
-                raise ValueError(f"{target} exists but its size differs from the archive")
+            check_size(target, expected)
             counts["already_present"] += 1
         elif plain.exists():
-            target.symlink_to(plain)
-            counts["linked"] += 1
+            try:
+                target.symlink_to(plain)
+                counts["linked"] += 1
+            except FileExistsError:  # another restore job linked it just now
+                check_size(target, expected)
+                counts["already_present"] += 1
         else:
-            partial = folder / f"{name}.partial"
-            with gzip.open(zipped, "rb") as source, open(partial, "wb") as destination:
-                shutil.copyfileobj(source, destination, length=16 * 2**20)
-            if partial.stat().st_size % 2**32 != expected % 2**32:
-                raise ValueError(f"Decompressed {name} has the wrong size")
-            os.replace(partial, target)
-            counts["restored"] += 1
+            partial = folder / f"{name}.{socket.gethostname()}.{os.getpid()}.partial"
+            try:
+                with gzip.open(zipped, "rb") as source, open(partial, "wb") as destination:
+                    shutil.copyfileobj(source, destination, length=16 * 2**20)
+                if partial.stat().st_size % 2**32 != expected % 2**32:
+                    raise ValueError(f"Decompressed {name} has the wrong size")
+                # A hard link, unlike a rename, fails if the final name exists already.
+                os.link(partial, target)
+                counts["restored"] += 1
+            except FileExistsError:  # another restore job finished it first: keep that one
+                check_size(target, expected)
+                counts["already_present"] += 1
+            finally:
+                partial.unlink(missing_ok=True)
     return counts
