@@ -704,11 +704,13 @@ campaigns:
       near_source_hours: 1.0
       output_grids: nested
   outputs:
+  - footprints
   - candidate_places_by_area.csv
   - runs/20150313
   - runs/20240625
-  raw: runs/ here is a full copy of /work/scratch-pw5/mattrigby/name-satellite/gates_pilot_20261231/ (not
-    yet processed into footprint files)
+  raw: runs/ here is a full copy of /work/scratch-pw5/mattrigby/name-satellite/gates_pilot_20261231/.
+    footprints/ holds each level's footprints and the particle ends, one pair of files per date (docs/future/file-format.md,
+    Training footprints), made 2 Jan 2027 with commit 17d5235.
   raw_status: in-campaign-folder
   cited_in:
   - docs/future/run-sizing.md
@@ -743,11 +745,13 @@ campaigns:
       sounding were run as ordinary land places (places_changed_to_land.csv). places.csv lists places
       by planned date: 25 Apr 2025 is there as 2025-04-20 (moved, no GOSAT data that day).'
   outputs:
+  - footprints
   - runs
   - places.csv
   - checks_with_times.csv
-  raw: runs/ here is a full copy of /work/scratch-pw5/mattrigby/name-satellite/gates_quarter_20270101/runs
-    (not yet processed into footprint files)
+  raw: runs/ here is a full copy of /work/scratch-pw5/mattrigby/name-satellite/gates_quarter_20270101/runs.
+    footprints/ holds each level's footprints and the particle ends, one pair of files per date (docs/future/file-format.md,
+    Training footprints), made 2 Jan 2027 with commit 17d5235.
   raw_status: in-campaign-folder
   cited_in:
   - docs/future/run-sizing.md
