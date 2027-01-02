@@ -116,10 +116,12 @@ ROUNDED = ("srr_fine", "srr_medium", "srr_coarse", "end_positions")
 # ---------------------------------------------------------------------------------------------
 
 
-def read_run(day_folder, allow_test=False, with_fields=True):
+def read_run(day_folder, allow_test=False, with_fields=True, across_dateline=False):
     """Everything ``process_day`` needs from one day's run folder (see the module docstring).
 
     ``with_fields=False`` skips the fields files (``future.trajectories`` needs only the rest).
+    ``across_dateline=True`` accepts boxes that cross it (``future.training_footprints``); the
+    month files and their readers (``footprint_file``) can't hold them.
 
     Raises:
         ValueError for a test run (unless ``allow_test``), a missing fields file, a run with NAME
@@ -154,8 +156,8 @@ def read_run(day_folder, allow_test=False, with_fields=True):
         dropped |= set(ids) - set(members["sounding_id"])
     obs = obs.isel(sounding_id=[i for i, s in enumerate(ids) if s not in dropped])
     boxes = pd.read_csv(day_folder / "grids.csv", dtype={"release_group": str})
-    if (boxes[["fine_east", "medium_east"]] > 180.0).any(axis=None):
-        raise ValueError(f"{day_folder}: boxes across the dateline are not processed yet")
+    if not across_dateline and (boxes[["fine_east", "medium_east"]] > 180.0).any(axis=None):
+        raise ValueError(f"{day_folder}: boxes across the dateline can't go in a month file")
     # Runs made before Options.layout existed used the "sources" layout.
     layout = info["options"].get("layout", "sources")
     species = None
