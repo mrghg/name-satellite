@@ -243,8 +243,18 @@ in the other sections are for the old build unless they say otherwise.**
 - 992 releases at 62 places around the globe (1.51 M particles, 2,976 requests, 10 days, 2 threads):
   Mk8 (17 km) 15,110 s and 19.6 GB, Mk11 (10 km) 16,813 s and 48.9 GB. The particle loop took the same
   time in both (10,889 and 10,731 s). Sizing: `docs/future/run-sizing.md`.
+- **4 threads instead of 2** (the Mk11 run repeated on the same node, job 22721725): 8,402 s against
+  16,813 s (particle loop 4,357 s against 10,731 s), same peak memory, and bit-identical fields and
+  particle records. One pair; the node may also have been less busy.
 - A 1-hour test does not reach the peak memory of such a run (38.5 GB against 48.9 GB, Mk11): it rose
   over the first ~30 hours of back-run, then stayed level.
+- Batch of 113 such runs, 2010-2025 (1-2 Jan 2027): median 2.8-3.4 h each (2 threads with Mk6-Mk9, 4 with
+  Mk10-Mk11; range 2.4-4.6 h). Peak memory hardly varies within a met version: 10.8 GB (Mk6, Mk7), 20 GB
+  (Mk8, Mk9), 49 GB (Mk10, Mk11). No NAME errors.
+- Box sums against the global 2.5° grid (1,298 boxes of each size): median ratio 1.000 and totals within
+  0.1%, but single boxes at mountain edges (Andes, Tien Shan, Himalaya) differ by up to 29%.
+- Slurm forgets a finished job after 15 minutes and then refuses it as a dependency ("Job dependency
+  problem"): check `sacct` and leave the dependency out.
 - Every particle (1,511,250 in each run) is recorded once. 0.2-0.3% stopped early, all at the 20 km top;
   none at the ±179.9999° edge. A domain exactly 360° wide is refused.
 - Output boxes across the dateline (east edge beyond 180°) agree with the global grid as well as

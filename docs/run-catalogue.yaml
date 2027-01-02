@@ -713,3 +713,41 @@ campaigns:
   cited_in:
   - docs/future/run-sizing.md
   - docs/decisions.md
+- id: gates-training-every-4th-date-2027-01-01
+  project: name-satellite-future
+  title: 'GATES training samples: every fourth date of the plan (113 dates, 2010-2025), 62 places around
+    the globe, all 16 levels'
+  purpose: 'First large part of the training, validation and test sets for a global GATES (D39). With
+    25 June 2024 from the pilot campaign it makes 114 dates: 81 training, 14 validation, 19 test (see
+    role in each run''s places.csv). Dates were thinned evenly, so this is a usable smaller set on its
+    own.'
+  status: complete
+  prepared: '2027-01-01'
+  code:
+    commit: 8a0764757e4ddc4202f847f93f36f993f90a1df6
+    note: 'Run from a clean clone of main. Runs made with future.training from places.csv. Job numbers
+      in jobs.csv, 1-2 Jan 2027. All 113 runs: no NAME errors, every particle recorded once, every requested
+      field written (checks_with_times.csv).'
+  config:
+    method: future method, sources layout (every level kept), boxes across the dateline allowed
+    met: UMG_Mk6PT, UMG_Mk7PT, UMG_Mk8PT, UMG_Mk9PT, UMG_Mk10PT, UMG_Mk11PT
+    name_build: NAME 8.7.1, patched, faster build (D38)
+    options:
+      threads: 2 with Mk6-Mk9 met, 4 with Mk10 and Mk11
+      max_age_hours: 240
+      deep_convection: New
+      near_source_hours: 1.0
+      output_grids: nested
+    places: '6,973 places. 23 more were dropped because their surface pressure differs from the model''s
+      by more than 10% (dropped_soundings.csv in each run). Ten mountain GOSAT places without a full 20-level
+      sounding were run as ordinary land places (places_changed_to_land.csv). places.csv lists places
+      by planned date: 25 Apr 2025 is there as 2025-04-20 (moved, no GOSAT data that day).'
+  outputs:
+  - runs
+  - places.csv
+  - checks_with_times.csv
+  raw: runs/ here is a full copy of /work/scratch-pw5/mattrigby/name-satellite/gates_quarter_20270101/runs
+    (not yet processed into footprint files)
+  raw_status: in-campaign-folder
+  cited_in:
+  - docs/future/run-sizing.md

@@ -47,8 +47,18 @@ Two 10-day unbounded back-runs with the faster build, each 992 releases at 62 pl
 | Mk11 (10 km), 25 Jun 2024 | 16,813 s | 10,731 s | 48.9 GB | 33.8 GB, 6 min |
 
 - The particle loop hardly depends on the met's resolution; the rest of the run and the memory do.
+- **4 threads instead of 2** (the Mk11 run repeated on the same node, job 22721725): 8,402 s against
+  16,813 s (particle loop 4,357 s against 10,731 s), same peak memory, and bit-identical fields and
+  particle records. One pair; the node may also have been less busy.
 - **A 1-hour test does not reach the peak memory of such a run** (38.5 GB against 48.9 GB with Mk11):
   it kept rising over the first ~30 hours of back-run, then stayed level.
+- Batch of 113 such runs, 2010-2025 (1-2 Jan 2027): median 2.8-3.4 h each (2 threads with Mk6-Mk9, 4 with
+  Mk10-Mk11; range 2.4-4.6 h). Peak memory hardly varies within a met version: 10.8 GB (Mk6, Mk7), 20 GB
+  (Mk8, Mk9), 49 GB (Mk10, Mk11). No NAME errors.
+- Box sums against the global 2.5° grid (1,298 boxes of each size): median ratio 1.000 and totals within
+  0.1%, but single boxes at mountain edges (Andes, Tien Shan, Himalaya) differ by up to 29%.
+- Slurm forgets a finished job after 15 minutes and then refuses it as a dependency ("Job dependency
+  problem"): check `sacct` and leave the dependency out.
 - Output grids may cross the dateline (an east edge beyond 180°): their sums match the global grid's as
   well as those of other boxes do.
 - A dispersion domain exactly 360° wide is refused ("must be less than the coordinate periodicity");

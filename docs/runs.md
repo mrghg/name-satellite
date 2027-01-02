@@ -39,6 +39,7 @@ Satellite footprints with the experimental future method (docs/future/)
 | `species-layout-test-2026-11-27` | 2026-11-27 | complete | One species per sounding vs one species per release: 7 Jan 2013 part 4 (1 h and 10 days) | `77fb651` | on-scratch |
 | `GOSAT-BRAZIL_GOSAT-1_v10.0_20130107_trajectories-2026-12-04` | 2026-12-04 | complete | GOSAT-BRAZIL, GOSAT-1 v10.0, 7 Jan 2013: species layout with hourly trajectories (63 particles per release) | `aa1af062643a5c4cbcecd11fb911be652022e717` | on-scratch |
 | `gates-training-pilot-2026-12-31` | 2026-12-31 | complete | GATES training samples, pilot: 13 March 2015 and 25 June 2024, 62 places around the globe, all 16 levels | `ebb2980bd9528d7c69c34da339c861ab60d01308` | in-campaign-folder |
+| `gates-training-every-4th-date-2027-01-01` | 2027-01-01 | complete | GATES training samples: every fourth date of the plan (113 dates, 2010-2025), 62 places around the globe, all 16 levels | `8a0764757e4ddc4202f847f93f36f993f90a1df6` | in-campaign-folder |
 
 ## name-em27
 
