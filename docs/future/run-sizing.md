@@ -66,7 +66,8 @@ max(threads, memory requested / 8 GB), times its run time. Mk6/Mk7 runs request 
 | **2** | **2** | **5,900** | **16,000-17,300** |
 | 4 | 4 | 11,700 | 19,400 |
 
-**Two threads are still best** and stay the default (`THREADS = 2`, D29). Four are worth it only
+**Two threads are still best with Mk6/Mk7 met** and stay the default (`THREADS = 2`, D29); for the 10 km met
+see "Memory and met version" below. Four are worth it only
 when a large run is needed quickly: 1.6-1.8× faster for the whole day, no faster for part 4.
 
 ## Best run size (2 threads)
@@ -102,13 +103,34 @@ and 22657691): each 62 places around the globe, 992 releases, 1.51 M particles, 
 | Mk8, Mk9 | 1536 × 1152 (~17 km) | 2.2× | 19.6 GB (13 Mar 2015, Mk8) | 15,110 s | 10,889 s | 24 GB |
 | Mk10–Mk12 | 2560 × 1920 (~10 km) | 6.0× | 48.9 GB (25 Jun 2024, Mk11) | 16,813 s | 10,731 s | 60 GB |
 
+**The batch of 113 dates (1-2 Jan 2027, same layout, 912-992 releases, 24 runs at a time)**, medians and
+range over runs; campaign `gates-training-every-4th-date-2027-01-01`. No run had NAME errors.
+
+| Version | Runs | Threads | NAME total (h) | Particle loop (h) | Largest peak memory |
+|---|---|---|---|---|---|
+| Mk6 | 23 | 2 | 2.8 (2.4-3.4) | 2.2 | 10.8 GB |
+| Mk7 | 9 | 2 | 2.9 (2.7-3.3) | 2.3 | 10.8 GB |
+| Mk8 | 7 | 2 | 3.4 (3.0-3.9) | 2.5 | 19.9 GB |
+| Mk9 | 14 | 2 | 3.4 (2.9-4.1) | 2.6 | 20.0 GB |
+| Mk10 | 35 | 4 | 3.1 (2.4-4.6) | 1.5 | 49.0 GB |
+| Mk11 | 25 | 4 | 3.4 (2.5-4.3) | 1.6 | 49.0 GB |
+
+* In all 360 h of run time and 1,110 core-hours, finished in under 20 h including unzipping the met.
+* Memory is the same for every date of a met version, so the requests above are safe.
+* The 4-thread runs were slower than the single test below (2.3 h). No Mk10-Mk11 run in the batch used
+  2 threads, so the batch does not measure the gain from 4 threads.
+
 * **Finer met makes a run 1.3× (Mk8) and 1.45× (Mk11) longer** than the formula gives for Mk6. One
   run each, on different nodes, and identical runs can differ by 8% or more.
 * **A 1-hour test underestimates the memory of these runs**: 38.5 GB against 48.9 GB with Mk11. Memory kept rising
   for the first ~30 hours of back-run, then stayed level.
-* **With the 10 km met a job takes 7.5 cores' worth of memory** (60 GB at 8 GB per core) but uses 2
-  threads. Four to seven threads would take no more of the node, so they should be cheaper per run
-  by that measure. Not tested.
+* **With the 10 km met (Mk10–Mk12), use 4 threads.** The job takes 7.5 cores' worth of memory (60 GB at
+  8 GB per core) whatever its threads. The 25 Jun 2024 run repeated with 4 threads (job 22721725, same
+  node) took 8,402 s against 16,813 s (particle loop 4,357 s against 10,731 s), with the same peak
+  memory (48.9 GB) and **identical output**: every field value and particle record. So it costs half as
+  much of the node, and the same core-hours. One pair of runs; part of the gain may be a less busy node,
+  as the loop sped up by more than 2×. The default is still 2 (`--threads=4` in `future.training`).
+  Six or seven threads are not tested.
 * The met-only surface-pressure run takes 5-6 minutes but nearly as much memory when the places are
   spread over the globe: 15.0 GB (Mk8) and 33.8 GB (Mk11).
 * **Output:** 46 MB per run, gzipped.

@@ -5,6 +5,7 @@ Where this sits
     list of places (CSV: where and when)  ->  **future.training**: per date, observation file +
     surface-pressure run + main job  ->  on LOTUS2: met restore -> surface-pressure run -> main job
     (as ``future.setup``, which does everything after the table of soundings)
+    ->  ``future.training_footprints``
 
 GATES (Fillola et al., GMD 19, 1893, 2026) is a machine-learning emulator of NAME footprints. Its
 training samples are 10-day back-runs from places spread around the globe, one NAME run a date, with
@@ -20,8 +21,9 @@ Two kinds of place:
   the date, with the pressures scaled to the ERA5 surface pressure at the place. They have no XCH4.
   As for every sounding, the levels are then scaled to NAME's own surface pressure (D19).
 
-Limits: boxes that cross the dateline are allowed (``Options.across_dateline``) but
-``future.processing`` can't read those runs yet, nor write each level's footprint.
+Boxes may cross the dateline (``Options.across_dateline``). ``future.training_footprints`` turns the
+finished runs into footprints of every level; ``future.processing`` (column footprints, month files)
+refuses boxes across the dateline.
 
 Command line
 ------------

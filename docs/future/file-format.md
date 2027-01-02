@@ -109,7 +109,44 @@ January 2013 (1.44 million particles).
 A sounding's particles are those of its `release_group`; each one from level *j* counts
 `column_weight[j] / particles_released` of that release.
 
+## Training footprints
+
+The GATES training runs (D39, `future.training`) keep every release level. One pair of files per date,
+written by `name_satellite.future.training_footprints`:
+
+- `<SITE>_<YYYYMMDD>_level_footprints.nc`: the footprints below (about 7 MB for 62 places);
+- `<SITE>_<YYYYMMDD>_particle_ends.nc`: as "Particle ends" above (about 10 MB).
+
+The grids, blocks, offsets, units and storage are those of the month files, with two differences:
+footprints have a `release_level` dimension, and **boxes may cross the dateline**. Block column `i` is then
+the global column `(offset[1] + i) mod n`, with n = 3,600 (fine) or 720 (medium).
+
+| Variable | Dimensions | Units | Meaning |
+|---|---|---|---|
+| `srr_fine`, `srr_medium`, `srr_coarse` | sounding, release_level, y, x | (mol/mol)/(mol m⁻² s⁻¹) | footprint of each level, **not** weighted |
+| `fine_offset`, `fine_shape`, `medium_offset`, `medium_shape` | sounding, yx | 1 | the boxes' place in the global grids |
+| `pressure_weight`, `averaging_kernel` | sounding, release_level | 1 | GOSAT's (for kind `land`, those of the nearest GOSAT sounding) |
+| `release_pressure`, `release_pressure_thickness` | sounding, release_level | Pa | middle and thickness of each release layer |
+| `surface_pressure` | sounding | Pa | NAME's surface pressure at the place |
+| `time`, `lat`, `lon`, `release_lat`, `release_lon`, `release_time`, `end_time` | sounding | | as in the month files |
+| `role`, `kind`, `region` | sounding | | training, validation or test; gosat, glint or land; region |
+| `wind_speed`, `surface_heating`, `terrain_roughness` | sounding | m s⁻¹, K, m | ERA5 values the places were chosen by (surface heating = surface minus air temperature) |
+
+- **Column footprint**: Σ over levels of weight × footprint. For GOSAT, weight = `pressure_weight` ×
+  `averaging_kernel`. For another satellite, put its weights on these levels (`release_pressure`).
+- **Reading**: `training_footprints.place_footprint(ds, sounding_id, grid)` cuts a block to its box and gives
+  its coordinates; longitudes continue past 180° in a box across the dateline.
+- **Padding is not zero sensitivity**: mask cells beyond `shape` in training.
+- **At mountain edges the grids disagree**: NAME converts to mixing ratio cell by cell, so a box's sum and the
+  2.5° cells it covers can differ (up to 29% for single places in the Andes, Tien Shan and Himalaya;
+  0.1% over all places).
+
+Writing stops if the run has any problem listed in "Checks before a file is written", or if a date's boxes
+together differ by more than 5% from the global grid in the same area.
+
 ## Versions
+
+- **training-0.1** (2 Jan 2027): training footprints, first version.
 
 - **0.2** (31 Dec 2026): global attributes and the particle-end file added. Variables as 0.1.
 - **0.1**: the January 2013 file; no `file_format_version` attribute.

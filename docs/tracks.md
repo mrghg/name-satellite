@@ -111,6 +111,7 @@ uv run python -m name_satellite.future.setup PRODUCT SITE YYYY-MM WORK [--days=.
 uv run python -m name_satellite.future.training PLACES.csv WORK YYYY-MM-DD[,...]   # GATES samples
 bash WORK/<month>/submit.sh
 uv run python -m name_satellite.future.processing WORK/<month> OUT [--days=...]
+uv run python -m name_satellite.future.training_footprints WORK/<YYYYMMDD> OUT   # GATES samples, each level
 ```
 
 Method and status: [future/scoping.md](future/scoping.md); file: [future/file-format.md](future/file-format.md);

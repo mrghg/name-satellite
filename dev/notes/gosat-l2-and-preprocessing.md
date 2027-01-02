@@ -73,6 +73,12 @@ Files used: GOSAT-1 v10.0 for 2013-01-01/02/07, GOSAT-2 v2.0 for 2020-01-01/02 (
 - GOSAT-2 v2.0 declares `_FillValue = -9999.99` on pressure levels, so xarray reads them as NaN and
   the legacy bad-pressure filter matches nothing (X24); 6 good-quality soundings on 2020-01-01 have an
   undefined surface level. ESA CCI v7.0 has NaN levels only in quality-flagged soundings.
+- **Profiles with fewer than 20 levels (checked 1 Jan 2027).** In a few good soundings the lowest slot
+  (in one, the lowest three) is -9999.99 and the surface is the first filled level: its pressure equals
+  `surface_air_pressure_apriori` exactly, and the pressure weights still sum to 1. GOSAT-1 v10: 727 of
+  616,450 (459 days, 2010-2025); GOSAT-2 v2.0: 65 of 90,861 (50 days, 2019-2025). Mostly high ground:
+  about 3% and 2% of good soundings above 2,000 m. `bad_pressure_mask` drops them, as legacy did; kept
+  that way because they are so few (Matt, 1 Jan 2027).
 - Some soundings over high ground (Tibet, Antarctica) have level 0 (retrieved surface pressure)
   LOWER than level 1; 2 such good-quality soundings on 2013-01-07 (v7.0). `level_order_mask` drops them.
 - v10 attributes note a bias correction: "GOSAT-1 flat offset 16.655 ppb subtracted ...".

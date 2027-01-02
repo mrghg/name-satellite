@@ -205,7 +205,8 @@ import `future`, and the legacy tests keep passing.
 - ◐ GATES training runs (`future.training`, D39): runs for a list of places around the globe,
   every level kept. ☑ Pilot of two dates (13 Mar 2015, 25 Jun 2024) run 1 Jan 2027: no NAME errors,
   4.2 h and 4.7 h, 20 GB and 49 GB ([future/run-sizing.md](future/run-sizing.md)).
-  ☐ Processing: write each level's footprint, and read boxes that cross the dateline.
+  ☑ Every fourth date (113 dates) run 1-2 Jan 2027, no NAME errors. ☑ Processing: each level's footprint,
+  with boxes across the dateline (`future.training_footprints`). ☐ The other 352 dates.
 - ☐ Output options to scope: footprints for upper layers (mass conservation), time-resolved
   footprints.
 - ◐ Simulated mole fractions, legacy vs improved vs future (2026-12-04):
